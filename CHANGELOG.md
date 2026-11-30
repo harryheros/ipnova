@@ -4,6 +4,13 @@ Releases, newest first. The weekly data updates are the
 `chore: update dataset` commits. Versions before 3.1.1 have no GitHub
 release.
 
+## 4.2.2 (2026-11-30)
+
+- **The global build no longer stops when one registry's server fails.** On 2026-11-30 `ftp.afrinic.net` dropped every TLS connection, and the global build stopped after three attempts, although RIPE NCC, APNIC and LACNIC all carry AFRINIC's file. The regional lists were updated as usual; the `data` branch kept the 2026-11-23 build. Each registry's file is still taken from the registry first. When that copy fails any check, it now comes from another registry's mirror (RIPE NCC, APNIC and LACNIC for AFRINIC; one or two mirrors for each of the others).
+- **A mirror copy passes the same checks and two more.** It is checked against the MD5 published next to that copy, never another copy's, and needs the usual minimum of records. Its header must name the registry, and it must not be older than the copy the last build published (end date, or serial). With no last build to compare with, its data must end within 14 days. APNIC's copies of the RIPE NCC and ARIN files stopped updating in September and October 2026, so they are not used.
+- `meta.json`: each source records `registry` and `enddate` from the file's header. A copy from a mirror also has `mirror_of` (the registry's own URL) and `failed` (why each earlier copy was not used), and the run summary notes the week.
+- 10 new offline tests (65 in total); the first reproduces the 2026-11-30 failure.
+
 ## 4.2.1 (2026-11-23)
 
 - **Relocation works block by block.** RIPEstat's per-ASN answer merges adjacent announced prefixes into one entry: Tencent's `43.156.0.0/15` holds its Singapore, Frankfurt and São Paulo data centres, and `43.165.0.0/16` four data centres, none of them in Singapore. 4.2.0 voted over each entry, so such entries stayed in SG whole. Now the located blocks inside each entry decide, and each goes where it is located. Blocks smaller than /24 vote for their /24, so the lists are never cut finer than /24. The answer's `covered_percentage` is not used: it is relative to the whole ASN.

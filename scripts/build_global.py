@@ -39,7 +39,7 @@ import re
 import sys
 import time
 import urllib.request
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -57,6 +57,29 @@ RIRS = {
     "lacnic":  "https://ftp.lacnic.net/pub/stats/lacnic/delegated-lacnic-extended-latest",
     "afrinic": "https://ftp.afrinic.net/pub/stats/afrinic/delegated-afrinic-extended-latest",
 }
+
+# The registries mirror each other's delegation files. When a registry's own
+# server fails (2026-11-30: ftp.afrinic.net dropped every TLS connection), the
+# file is taken from a mirror and checked against the MD5 published next to
+# that copy. APNIC's copies of the RIPE NCC and ARIN files had stopped
+# updating in September and October 2026 and are left out. Any mirror can
+# fall behind, so its copy must also pass mirror_problem().
+MIRRORS = {
+    "apnic":   ["https://ftp.ripe.net/pub/stats/apnic/",
+                "https://ftp.lacnic.net/pub/stats/apnic/"],
+    "arin":    ["https://ftp.ripe.net/pub/stats/arin/",
+                "https://ftp.lacnic.net/pub/stats/arin/"],
+    "ripencc": ["https://ftp.lacnic.net/pub/stats/ripencc/"],
+    "lacnic":  ["https://ftp.ripe.net/pub/stats/lacnic/",
+                "https://ftp.apnic.net/stats/lacnic/"],
+    "afrinic": ["https://ftp.ripe.net/pub/stats/afrinic/",
+                "https://ftp.apnic.net/stats/afrinic/",
+                "https://ftp.lacnic.net/pub/stats/afrinic/"],
+}
+
+# With no previous build to compare with, a mirror copy whose data ends more
+# than this many days ago is not used.
+MAX_MIRROR_AGE_DAYS = 14
 
 # A registry file with fewer IPv4 records than this is truncated or broken;
 # the build stops instead of publishing a world map with a hole in it.
@@ -116,20 +139,95 @@ def fetch_bytes(url: str, timeout: int = 120, retries: int = 3) -> bytes:
 
 
 def fetch_registry(name: str, url: str) -> tuple[str, dict]:
-    """Download one delegation file and check it against its published MD5."""
+    """Download one copy of a delegation file and check it against the MD5
+    published next to it (the same server, never another copy's)."""
     info = {"url": url, "md5": "unchecked"}
     raw = fetch_bytes(url)
     # Strict: no checksum, no publish. The previous data branch stays live.
     try:
         expected = _md5_from_file(fetch_bytes(url + ".md5", timeout=30, retries=3).decode("ascii", "replace"))
     except GlobalBuildError as e:
-        raise GlobalBuildError(f"{name}: checksum file unavailable ({e}); refusing to publish") from e
+        raise GlobalBuildError(f"checksum file unavailable ({e})") from e
     if not expected:
-        raise GlobalBuildError(f"{name}: checksum file has no MD5 value; refusing to publish")
+        raise GlobalBuildError("checksum file has no MD5 value")
     if hashlib.md5(raw).hexdigest() != expected:
-        raise GlobalBuildError(f"{name}: MD5 mismatch (download corrupt or truncated)")
+        raise GlobalBuildError("MD5 mismatch (download corrupt or truncated)")
     info["md5"] = "ok"
     return raw.decode("utf-8", "replace"), info
+
+
+def registry_urls(name: str) -> list[str]:
+    """The registry's own file first, then its mirrors."""
+    own = RIRS[name]
+    return [own] + [base + own.rsplit("/", 1)[1] for base in MIRRORS.get(name, [])]
+
+
+def _yyyymmdd(value) -> date | None:
+    try:
+        return datetime.strptime(str(value or ""), "%Y%m%d").date()
+    except ValueError:
+        return None
+
+
+def mirror_problem(name: str, pinfo: dict, published: dict | None, today: date) -> str | None:
+    """Why a mirror's copy must not be used, or None.
+
+    The registry's own file is the source; a mirror may have stopped
+    updating. So a mirror copy must be the registry's file, and must not
+    be older than the copy the last build published: publishing it then
+    loses nothing. With nothing to compare with, its data must end within
+    MAX_MIRROR_AGE_DAYS."""
+    if pinfo.get("registry") != name:
+        return f"the file is {pinfo.get('registry')!r}'s, not {name!r}'s"
+    compared = False
+    for key in ("enddate", "serial"):          # serials: dates or Unix times
+        new, old = str(pinfo.get(key) or ""), str((published or {}).get(key) or "")
+        if new.isdigit() and old.isdigit() and len(new) == len(old):
+            if new < old:
+                return f"older than the copy published last time ({key} {new} < {old})"
+            compared = True
+    if compared:
+        return None
+    end = _yyyymmdd(pinfo.get("enddate"))
+    if end is None:
+        return "no end date in its header to tell how current it is"
+    if (today - end).days > MAX_MIRROR_AGE_DAYS:
+        return f"its data ends {end.isoformat()}, {(today - end).days} days ago"
+    return None
+
+
+def load_registry(name: str, published: dict | None = None,
+                  today: date | None = None) -> tuple[dict, dict]:
+    """Download, check and parse one registry's delegation file: the
+    registry's own copy, or, when that fails any check, the first mirror
+    copy that passes them all. published: this registry's entry in the
+    last build's meta.json "sources"."""
+    today = today or datetime.now(timezone.utc).date()
+    urls = registry_urls(name)
+    failed = []
+    for i, url in enumerate(urls):
+        try:
+            body, info = fetch_registry(name, url)
+            parsed, pinfo = parse_delegated(body, name)
+            if pinfo["ipv4_records"] < MIN_IPV4_RECORDS[name]:
+                raise GlobalBuildError(f"only {pinfo['ipv4_records']} IPv4 records "
+                                       f"(expected >= {MIN_IPV4_RECORDS[name]})")
+            problem = mirror_problem(name, pinfo, published, today) if i else None
+            if problem:
+                raise GlobalBuildError(problem)
+        except GlobalBuildError as e:
+            failed.append(f"{url.split('/')[2]}: {e}")
+            if i + 1 < len(urls):
+                log.warning("%s: %s — trying %s", name, failed[-1], urls[i + 1])
+            continue
+        info.update(pinfo)
+        if i:
+            info["mirror_of"] = urls[0]
+            info["failed"] = failed
+            log.warning("%s: using the copy at %s", name, url.split("/")[2])
+        return parsed, info
+    raise GlobalBuildError(f"{name}: no usable copy of the delegation file; refusing to publish ("
+                           + "; ".join(failed) + ")")
 
 
 # ---------------------------------------------------------------- parse
@@ -142,7 +240,8 @@ def parse_delegated(text: str, registry: str) -> tuple[dict, dict]:
     country code are kept.
     """
     out = {"ipv4": [], "ipv6": []}
-    info = {"ipv4_records": 0, "ipv6_records": 0, "serial": None, "skipped": 0}
+    info = {"ipv4_records": 0, "ipv6_records": 0, "serial": None, "enddate": None,
+            "registry": None, "skipped": 0}
     for raw in text.splitlines():
         line = raw.strip()
         if not line or line.startswith("#"):
@@ -151,7 +250,8 @@ def parse_delegated(text: str, registry: str) -> tuple[dict, dict]:
         if len(f) < 7:
             continue
         if f[0] and f[0][0].isdigit() and len(f) >= 3:      # version line
-            info["serial"] = f[2]
+            # version|registry|serial|records|startdate|enddate|UTCoffset
+            info["registry"], info["serial"], info["enddate"] = f[1].lower(), f[2], f[5]
             continue
         if f[5] == "summary" or f[1] == "*":
             continue
@@ -469,6 +569,8 @@ force-pushed on every build and keeps no history.
 | `SHA256SUMS` | Checksums of every file |
 
 Source: the delegation files of APNIC, ARIN, RIPE NCC, LACNIC and AFRINIC.
+When a registry's own server fails, its file comes from another registry's
+mirror of it; `meta.json` then names the copy used (`url`, `mirror_of`).
 CN / HK / TW / MO / JP / KR / SG IPv4 comes from IPNova's routing-aware
 pipeline. The data shows where an address block is **registered**, not
 where it is used. Space registered in those seven regions that IPNova
@@ -485,20 +587,17 @@ def build(output: Path, regions_dir: Path, previous: dict | None,
     """texts: optional {registry: file content} (tests); otherwise downloaded."""
     output.mkdir(parents=True, exist_ok=True)
     parsed, sources = [], {}
+    published = (previous or {}).get("sources") or {}
     for name, url in RIRS.items():
         if texts is not None:
-            body, info = texts[name], {"url": url, "md5": "unchecked"}
+            p, info = parse_delegated(texts[name], name)
+            info = {"url": url, "md5": "unchecked", **info}
         else:
             log.info("Fetching %s ...", name)
-            body, info = fetch_registry(name, url)
-        p, pinfo = parse_delegated(body, name)
-        info.update(pinfo)
-        if pinfo["ipv4_records"] < MIN_IPV4_RECORDS[name] and texts is None:
-            raise GlobalBuildError(
-                f"{name}: only {pinfo['ipv4_records']} IPv4 records "
-                f"(expected >= {MIN_IPV4_RECORDS[name]}); refusing to publish")
-        log.info("  %s: %d IPv4 + %d IPv6 records (serial %s, md5 %s)", name,
-                 pinfo["ipv4_records"], pinfo["ipv6_records"], pinfo["serial"], info["md5"])
+            p, info = load_registry(name, published.get(name))
+        log.info("  %s: %d IPv4 + %d IPv6 records (serial %s, md5 %s, from %s)", name,
+                 info["ipv4_records"], info["ipv6_records"], info["serial"], info["md5"],
+                 info["url"].split("/")[2] if "://" in info["url"] else info["url"])
         parsed.append(p)
         sources[name] = info
 

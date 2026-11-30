@@ -2,7 +2,7 @@
 
 > Routing-aware IP dataset: seven Asia-Pacific regions refined with BGP, and every country from all five RIRs.
 
-[![Version](https://img.shields.io/badge/version-v4.2.1-blue.svg)](https://github.com/harryheros/ipnova/releases)
+[![Version](https://img.shields.io/badge/version-v4.2.2-blue.svg)](https://github.com/harryheros/ipnova/releases)
 [![License](https://img.shields.io/badge/license-CC%20BY--NC--SA%204.0-blue.svg)](#license-and-names)
 [![Weekly update](https://github.com/harryheros/ipnova/actions/workflows/update.yml/badge.svg)](https://github.com/harryheros/ipnova/actions/workflows/update.yml)
 [![Sources](https://img.shields.io/badge/sources-5%20RIRs%20%2B%20BGP-orange)](#data-sources)
@@ -57,7 +57,7 @@ https://cdn.jsdelivr.net/gh/harryheros/ipnova@data/ipnova-global-country.mmdb
 - **Registered and routed.** Each region starts from APNIC's delegations and is refined with the prefixes that networks announce in BGP.
 - **Cloud space where it is operated.** Chinese cloud providers register large blocks in Singapore and serve data centres worldwide from them, so each part of those blocks goes to the region it is located in, or to none.
 - **Global networks left out.** Anycast, CDN and cloud operators (Cloudflare, Google including its in-country edge in China, Akamai, Fastly, AWS, Microsoft, Meta, X) are in no region.
-- **Checked before it is published.** Every RIR file must pass its published MD5 checksum. A build that fails validation, or shrinks sharply compared with the last one, is not published, and the last good data stays online. `meta.json` records each build's sources, counts and status, including weeks when BGP data was incomplete.
+- **Checked before it is published.** Every RIR file must pass its published MD5 checksum. When a registry's own server fails, its file is taken from another registry's mirror, checked against the checksum published with that copy and never older than the copy already published. A build that fails validation, or shrinks sharply compared with the last one, is not published, and the last good data stays online. `meta.json` records each build's sources, counts and status, including weeks when BGP data was incomplete.
 
 ### Data sources
 

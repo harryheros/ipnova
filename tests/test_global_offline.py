@@ -16,8 +16,8 @@ import build_global as bg  # noqa: E402
 from regions import TARGET_REGIONS  # noqa: E402
 
 
-def rir(registry: str, rows: list[str]) -> str:
-    head = [f"2.3|{registry}|20261102|{len(rows)}|19830101|20261101|+0000",
+def rir(registry: str, rows: list[str], serial: str = "20261102", end: str = "20261101") -> str:
+    head = [f"2.3|{registry}|{serial}|{len(rows)}|19830101|{end}|+0000",
             f"{registry}|*|ipv4|*|{len(rows)}|summary"]
     return "\n".join(["# comment"] + head + rows) + "\n"
 
@@ -208,3 +208,218 @@ def test_fetch_registry_requires_md5():
                 raise AssertionError(f"accepted bad checksum {md5!r}")
     finally:
         bg.fetch_bytes = orig
+
+
+# ---------------------------------------------------------------- mirrors
+#
+# 2026-11-30: ftp.afrinic.net dropped every TLS connection ("EOF occurred in
+# violation of protocol", three attempts) and the global build stopped,
+# although RIPE NCC, APNIC and LACNIC all carry AFRINIC's file.
+
+import datetime as _dt  # noqa: E402
+import hashlib  # noqa: E402
+
+TODAY = _dt.date(2026, 11, 30)
+PRIMARY = "https://ftp.afrinic.net/pub/stats/afrinic/delegated-afrinic-extended-latest"
+AT_RIPE = "https://ftp.ripe.net/pub/stats/afrinic/delegated-afrinic-extended-latest"
+AT_APNIC = "https://ftp.apnic.net/stats/afrinic/delegated-afrinic-extended-latest"
+AT_LACNIC = "https://ftp.lacnic.net/pub/stats/afrinic/delegated-afrinic-extended-latest"
+TLS_EOF = bg.GlobalBuildError(
+    f"download failed after 3 attempts: {PRIMARY} (<urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] "
+    "EOF occurred in violation of protocol (_ssl.c:1035)>)")
+ZA = ["afrinic|ZA|ipv4|41.0.0.0|2097152|20050101|allocated|E1"]
+
+
+def served(url: str, text: str) -> dict:
+    """A file and the MD5 file published next to it."""
+    body = text.encode()
+    md5 = hashlib.md5(body).hexdigest()
+    return {url: body, url + ".md5": f"MD5 ({url.rsplit('/', 1)[1]}) = {md5}\n".encode()}
+
+
+class Network:
+    """Stands in for bg.fetch_bytes; records every URL asked for."""
+
+    def __init__(self, files: dict):
+        self.files, self.asked = files, []
+
+    def __call__(self, url, timeout=120, retries=3):
+        self.asked.append(url)
+        r = self.files.get(url)
+        if r is None:
+            r = bg.GlobalBuildError(f"download failed after {retries} attempts: {url} (HTTP Error 404)")
+        if isinstance(r, Exception):
+            raise r
+        return r
+
+    def __enter__(self):
+        self.saved = bg.fetch_bytes, dict(bg.MIN_IPV4_RECORDS)
+        bg.fetch_bytes = self
+        bg.MIN_IPV4_RECORDS.update({k: 1 for k in bg.MIN_IPV4_RECORDS})
+        return self
+
+    def __exit__(self, *exc):
+        bg.fetch_bytes = self.saved[0]
+        bg.MIN_IPV4_RECORDS.clear()
+        bg.MIN_IPV4_RECORDS.update(self.saved[1])
+
+
+def afrinic(serial="20261127", end="20261126", registry="afrinic") -> str:
+    return rir(registry, ZA, serial=serial, end=end)
+
+
+def test_unreachable_registry_is_taken_from_a_mirror():
+    """The 11-30 failure: every registry answers except AFRINIC."""
+    try:
+        import mmdb_writer  # noqa: F401
+        import netaddr  # noqa: F401
+    except ImportError:
+        return  # CI installs both
+    today = _dt.datetime.now(_dt.timezone.utc).strftime("%Y%m%d")
+    files = {}
+    for name, text in fixtures().items():
+        if name != "afrinic":
+            files.update(served(bg.RIRS[name], text))
+    files[PRIMARY] = TLS_EOF
+    files.update(served(AT_RIPE, afrinic(serial=today, end=today)))
+    with tempfile.TemporaryDirectory() as d, Network(files):
+        d = Path(d)
+        rd = regions_dir(d)
+        meta = bg.build(d / "dist", rd, None, False)
+        # The check against last week's copy is wired through: a published
+        # AFRINIC file newer than the mirror's stops the build.
+        prev = json.loads(json.dumps(meta))
+        prev["sources"]["afrinic"].update(serial="20991231", enddate="20991230")
+        try:
+            bg.build(d / "dist2", rd, prev, False)
+        except bg.GlobalBuildError as e:
+            assert "older than the copy published last time" in str(e)
+        else:
+            raise AssertionError("previous build's sources not used")
+    src = meta["sources"]["afrinic"]
+    assert src["url"] == AT_RIPE and src["mirror_of"] == PRIMARY and src["md5"] == "ok"
+    assert "UNEXPECTED_EOF" in src["failed"][0] and "ftp.afrinic.net" in src["failed"][0]
+    assert "ZA" in meta["countries"]
+    assert all("mirror_of" not in meta["sources"][n] for n in bg.RIRS if n != "afrinic")
+
+
+def test_the_registry_itself_comes_first():
+    files = {**served(PRIMARY, afrinic()), **served(AT_RIPE, afrinic(serial="20261130"))}
+    with Network(files) as net:
+        _, info = bg.load_registry("afrinic", None, TODAY)
+    assert info["url"] == PRIMARY and "mirror_of" not in info and "failed" not in info
+    assert not [u for u in net.asked if "afrinic.net" not in u], net.asked
+
+
+def test_bad_checksum_at_the_registry_falls_back():
+    files = {**served(PRIMARY, afrinic()), **served(AT_RIPE, afrinic())}
+    files[PRIMARY + ".md5"] = b"MD5 (x) = " + b"0" * 32
+    with Network(files):
+        _, info = bg.load_registry("afrinic", None, TODAY)
+    assert info["url"] == AT_RIPE and "MD5 mismatch" in info["failed"][0]
+
+
+def test_mirror_checksum_comes_from_the_same_copy():
+    """A copy is checked against the MD5 next to it, never another server's."""
+    files = {**served(PRIMARY, afrinic()), **served(AT_APNIC, afrinic())}
+    files[PRIMARY] = TLS_EOF                       # only the .md5 answers there,
+    files[AT_RIPE] = afrinic().encode()            # and it matches RIPE's copy, which has no .md5
+    files[AT_LACNIC] = afrinic().encode()
+    files[AT_LACNIC + ".md5"] = served(AT_LACNIC, afrinic(serial="20261101"))[AT_LACNIC + ".md5"]
+    with Network(files):
+        _, info = bg.load_registry("afrinic", None, TODAY)
+    assert info["url"] == AT_APNIC
+    files.pop(AT_APNIC)
+    with Network(files):
+        try:
+            bg.load_registry("afrinic", None, TODAY)
+        except bg.GlobalBuildError as e:
+            assert "checksum file unavailable" in str(e) and "MD5 mismatch" in str(e)
+        else:
+            raise AssertionError("accepted a copy checked against another copy's MD5")
+
+
+def test_mirror_older_than_the_published_copy_is_refused():
+    published = {"url": PRIMARY, "md5": "ok", "serial": "20261123"}
+    files = {PRIMARY: TLS_EOF,
+             **served(AT_RIPE, afrinic(serial="20261116", end="20261115")),   # stopped updating
+             **served(AT_APNIC, afrinic(serial="20261127", end="20261126"))}
+    with Network(files):
+        _, info = bg.load_registry("afrinic", published, TODAY)
+    assert info["url"] == AT_APNIC and info["serial"] == "20261127"
+    assert "older than the copy published last time" in info["failed"][1]
+    # The same copy as last week is fine: nothing is lost by publishing it.
+    files.update(served(AT_RIPE, afrinic(serial="20261123", end="20261122")))
+    with Network(files):
+        _, info = bg.load_registry("afrinic", published, TODAY)
+    assert info["url"] == AT_RIPE
+    # Every copy older -> no publish.
+    files.update(served(AT_RIPE, afrinic(serial="20261116")))
+    files.update(served(AT_APNIC, afrinic(serial="20261110")))
+    with Network(files):
+        try:
+            bg.load_registry("afrinic", published, TODAY)
+        except bg.GlobalBuildError as e:
+            assert str(e).startswith("afrinic: no usable copy") and "older" in str(e)
+        else:
+            raise AssertionError("published registry data older than last week's")
+
+
+def test_mirror_compared_by_end_date_once_recorded():
+    """From this version on meta.json records the end date; it is compared first."""
+    published = {"serial": "1795388399", "enddate": "20261123"}
+    url = "https://ftp.lacnic.net/pub/stats/ripencc/delegated-ripencc-extended-latest"
+    files = {bg.RIRS["ripencc"]: TLS_EOF,
+             **served(url, rir("ripencc", ["ripencc|DE|ipv4|5.0.0.0|65536|20100101|allocated|C1"],
+                               serial="1795999999", end="20261116"))}
+    with Network(files):
+        try:
+            bg.load_registry("ripencc", published, TODAY)
+        except bg.GlobalBuildError as e:
+            assert "enddate 20261116 < 20261123" in str(e)
+        else:
+            raise AssertionError("an older end date was accepted")
+
+
+def test_without_a_previous_build_a_mirror_must_be_recent():
+    files = {PRIMARY: TLS_EOF, **served(AT_RIPE, afrinic(serial="20260920", end="20260919")),
+             **served(AT_APNIC, afrinic(serial="20261127", end="20261126"))}
+    with Network(files):
+        _, info = bg.load_registry("afrinic", None, TODAY)
+    assert info["url"] == AT_APNIC and "2026-09-19" in info["failed"][1]
+    files.update(served(AT_APNIC, rir("afrinic", ZA, serial="20261127", end="00000000")))
+    files.update(served(AT_LACNIC, afrinic(serial="20261101", end="20261031")))
+    with Network(files):
+        try:
+            bg.load_registry("afrinic", None, TODAY)
+        except bg.GlobalBuildError as e:
+            assert "no end date" in str(e) and "2026-10-31" in str(e)
+        else:
+            raise AssertionError("used a mirror copy of unknown or old date")
+
+
+def test_mirror_must_hold_the_registry_asked_for():
+    files = {PRIMARY: TLS_EOF, **served(AT_RIPE, afrinic(registry="ripencc")),
+             **served(AT_APNIC, afrinic())}
+    with Network(files):
+        _, info = bg.load_registry("afrinic", None, TODAY)
+    assert info["url"] == AT_APNIC and "'ripencc'" in info["failed"][1]
+
+
+def test_too_small_copy_falls_back():
+    files = {**served(PRIMARY, afrinic()), **served(AT_RIPE, rir("afrinic", ZA * 3, end="20261126"))}
+    with Network(files):
+        bg.MIN_IPV4_RECORDS["afrinic"] = 2
+        _, info = bg.load_registry("afrinic", None, TODAY)
+    assert info["url"] == AT_RIPE and "only 1 IPv4 records" in info["failed"][0]
+
+
+def test_every_registry_has_mirrors_elsewhere():
+    for name, url in bg.RIRS.items():
+        urls = bg.registry_urls(name)
+        assert urls[0] == url and len(urls) >= 2, name
+        own = url.split("/")[2]
+        for m in urls[1:]:
+            assert m.startswith("https://") and m.split("/")[2] != own, m
+            assert m.endswith(f"/delegated-{name}-extended-latest"), m
+        assert len(set(urls)) == len(urls), name

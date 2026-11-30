@@ -234,6 +234,11 @@ jobs:
           t = json.load(open("meta.json"))["totals"]
           print("### Global dataset\n")
           print(f"{t['countries']} countries, {t['ipv4_cidrs']} IPv4 + {t['ipv6_cidrs']} IPv6 CIDRs")
+          src = json.load(open("meta.json")).get("sources", {})
+          via = [f"{n} from {s['url'].split('/')[2]}" for n, s in src.items() if s.get("mirror_of")]
+          if via:
+              print("\n> [!NOTE]\n> A registry's own server failed; its file was taken from a mirror "
+                    f"({', '.join(via)}). See `failed` in meta.json.")
           try:
               m = json.load(open("../output/meta.json"))
               ripe = m.get("build", {}).get("ripe") or {}
@@ -277,7 +282,7 @@ jobs:
               '- Output integrity / cross-region overlap check failed',
               '- MMDB build or format generation failed',
               '- Lint or offline tests failed',
-              '- Global dataset build (RIR download, checksum or shrink guard) failed',
+              '- Global dataset build failed (no usable copy of an RIR file at the registry or its mirrors, or shrink guard)',
               '',
               'Please investigate the workflow logs and re-run manually if needed.',
             ].join('\n');
