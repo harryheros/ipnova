@@ -1,17 +1,17 @@
 {
   "schema_version": "3.4",
   "project": "ipnova",
-  "version": "4.2.1",
-  "generated_at": "2026-11-30T11:34:29.031608+00:00",
+  "version": "4.2.2",
+  "generated_at": "2026-11-30T13:52:04.479166+00:00",
   "source": "APNIC delegated + BGP multi-source fusion",
   "build": {
-    "commit_sha": "32f7307d97a306ef620e8717294ce1cdd698c3e1",
-    "user_agent": "ipnova/4.2.1 (+https://github.com/harryheros/ipnova)",
+    "commit_sha": "8ca032b288d77a42c3d4c953b33423b096466bbf",
+    "user_agent": "ipnova/4.2.2 (+https://github.com/harryheros/ipnova)",
     "python": "3.13.18",
     "ripe": {
       "breaker_tripped": false,
       "consecutive_failures": 0,
-      "phase_seconds": 87.1,
+      "phase_seconds": 49.5,
       "phase_budget_seconds": 900
     }
   },
@@ -128,7 +128,7 @@
       "handled_by_relocation": 1506,
       "geo_hit": 677,
       "asns_failed": [],
-      "duration_seconds": 34.023,
+      "duration_seconds": 11.801,
       "asn_count": 8,
       "tier1_asn_count": 5,
       "tier2_asn_count": 3
@@ -230,6 +230,6 @@
     "SG": 300
   },
   "checksum": {
-    "data_json_sha256": "fa0e538272a4d28f63bb47f958d96987a88cb08b14a65e94d23f5fa38b736a73"
+    "data_json_sha256": "87a57bcf3a000e1496bdcd3198c1938caa4d1d533d43c5adfdee75d9a222b593"
   }
 }
