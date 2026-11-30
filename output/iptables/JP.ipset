@@ -1,6 +1,6 @@
 # IPNova — ipset restore — JP (Japan)
-# Generated : 2026-11-23 20:26:11 UTC
-# CIDRs     : 3265
+# Generated : 2026-11-30 11:34:31 UTC
+# CIDRs     : 3269
 # Project   : https://github.com/harryheros/ipnova
 # Note      : output includes a few RFC5737 documentation-reserved
 #             CIDRs as provenance fingerprints; they never route on
@@ -142,7 +142,6 @@ add ipnova_JP 36.50.252.0/24
 add ipnova_JP 36.52.0.0/14
 add ipnova_JP 36.240.0.0/13
 add ipnova_JP 36.255.36.0/22
-add ipnova_JP 36.255.120.0/22
 add ipnova_JP 36.255.160.0/22
 add ipnova_JP 36.255.216.0/22
 add ipnova_JP 36.255.236.0/22
@@ -566,6 +565,7 @@ add ipnova_JP 103.28.248.0/22
 add ipnova_JP 103.29.48.0/22
 add ipnova_JP 103.29.113.0/24
 add ipnova_JP 103.29.176.0/22
+add ipnova_JP 103.30.32.0/22
 add ipnova_JP 103.30.52.0/22
 add ipnova_JP 103.30.164.0/22
 add ipnova_JP 103.30.240.0/22
@@ -686,7 +686,8 @@ add ipnova_JP 103.79.12.0/22
 add ipnova_JP 103.79.176.0/23
 add ipnova_JP 103.80.4.0/23
 add ipnova_JP 103.80.7.0/24
-add ipnova_JP 103.80.104.0/22
+add ipnova_JP 103.80.104.0/23
+add ipnova_JP 103.80.107.0/24
 add ipnova_JP 103.80.204.0/22
 add ipnova_JP 103.81.72.0/22
 add ipnova_JP 103.81.144.0/22
@@ -1709,6 +1710,7 @@ add ipnova_JP 140.227.0.0/16
 add ipnova_JP 141.164.32.0/19
 add ipnova_JP 141.178.0.0/16
 add ipnova_JP 141.229.40.0/23
+add ipnova_JP 141.229.102.0/23
 add ipnova_JP 142.91.104.0/21
 add ipnova_JP 143.90.0.0/16
 add ipnova_JP 143.94.0.0/16
@@ -2718,6 +2720,7 @@ add ipnova_JP 202.250.128.0/17
 add ipnova_JP 202.251.0.0/16
 add ipnova_JP 202.252.0.0/14
 add ipnova_JP 203.0.113.224/29
+add ipnova_JP 203.8.12.0/22
 add ipnova_JP 203.9.176.0/21
 add ipnova_JP 203.14.212.0/24
 add ipnova_JP 203.17.52.0/24
@@ -3215,6 +3218,7 @@ add ipnova_JP 221.32.0.0/11
 add ipnova_JP 221.64.0.0/11
 add ipnova_JP 221.96.0.0/12
 add ipnova_JP 221.112.0.0/13
+add ipnova_JP 221.120.118.0/23
 add ipnova_JP 221.120.168.0/21
 add ipnova_JP 221.121.160.0/20
 add ipnova_JP 221.121.176.0/21

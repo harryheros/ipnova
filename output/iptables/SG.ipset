@@ -1,6 +1,6 @@
 # IPNova — ipset restore — SG (Singapore)
-# Generated : 2026-11-23 20:26:11 UTC
-# CIDRs     : 1832
+# Generated : 2026-11-30 11:34:31 UTC
+# CIDRs     : 1833
 # Project   : https://github.com/harryheros/ipnova
 # Note      : output includes a few RFC5737 documentation-reserved
 #             CIDRs as provenance fingerprints; they never route on
@@ -121,8 +121,7 @@ add ipnova_SG 43.119.0.0/16
 add ipnova_SG 43.122.0.0/16
 add ipnova_SG 43.123.192.0/18
 add ipnova_SG 43.125.0.0/16
-add ipnova_SG 43.126.128.0/17
-add ipnova_SG 43.127.0.0/16
+add ipnova_SG 43.126.0.0/15
 add ipnova_SG 43.128.16.0/23
 add ipnova_SG 43.128.64.0/18
 add ipnova_SG 43.128.160.0/19
@@ -259,7 +258,6 @@ add ipnova_SG 47.79.48.0/20
 add ipnova_SG 47.79.96.0/19
 add ipnova_SG 47.79.192.0/18
 add ipnova_SG 47.82.0.0/18
-add ipnova_SG 47.82.128.0/17
 add ipnova_SG 47.84.0.0/16
 add ipnova_SG 47.87.196.0/22
 add ipnova_SG 47.88.128.0/17
@@ -473,7 +471,6 @@ add ipnova_SG 103.28.208.0/22
 add ipnova_SG 103.29.68.0/22
 add ipnova_SG 103.29.106.0/23
 add ipnova_SG 103.29.108.0/22
-add ipnova_SG 103.30.32.0/22
 add ipnova_SG 103.30.121.0/24
 add ipnova_SG 103.30.215.0/24
 add ipnova_SG 103.31.24.0/23
@@ -986,6 +983,7 @@ add ipnova_SG 119.234.0.0/16
 add ipnova_SG 120.50.32.0/20
 add ipnova_SG 120.51.96.0/19
 add ipnova_SG 120.160.0.0/12
+add ipnova_SG 120.176.0.0/13
 add ipnova_SG 121.6.0.0/15
 add ipnova_SG 121.46.72.0/23
 add ipnova_SG 121.50.216.0/21
@@ -1063,6 +1061,7 @@ add ipnova_SG 138.252.240.0/23
 add ipnova_SG 139.59.0.0/16
 add ipnova_SG 139.95.96.0/22
 add ipnova_SG 139.95.144.0/20
+add ipnova_SG 141.229.80.0/23
 add ipnova_SG 142.70.0.0/16
 add ipnova_SG 142.79.192.0/19
 add ipnova_SG 142.91.96.0/21
@@ -1811,7 +1810,9 @@ add ipnova_SG 219.83.120.0/23
 add ipnova_SG 219.83.124.0/22
 add ipnova_SG 220.232.0.0/18
 add ipnova_SG 220.255.0.0/16
-add ipnova_SG 221.120.112.0/20
+add ipnova_SG 221.120.112.0/22
+add ipnova_SG 221.120.116.0/23
+add ipnova_SG 221.120.120.0/21
 add ipnova_SG 221.128.64.0/22
 add ipnova_SG 221.128.68.0/23
 add ipnova_SG 221.128.70.0/24

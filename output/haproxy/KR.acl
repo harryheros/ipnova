@@ -1,6 +1,6 @@
 # IPNova — HAProxy ACL — KR (South Korea)
-# Generated : 2026-11-23 20:26:11 UTC
-# CIDRs     : 1091
+# Generated : 2026-11-30 11:34:31 UTC
+# CIDRs     : 1092
 # Project   : https://github.com/harryheros/ipnova
 # Note      : output includes a few RFC5737 documentation-reserved
 #             CIDRs as provenance fingerprints; they never route on
@@ -326,7 +326,6 @@
 103.139.216.0/23
 103.140.12.0/23
 103.140.208.0/22
-103.140.220.0/23
 103.141.18.0/23
 103.141.190.0/23
 103.143.32.0/23
@@ -738,6 +737,8 @@
 139.95.128.0/22
 139.150.0.0/16
 141.223.0.0/16
+141.229.86.0/23
+141.229.88.0/23
 143.248.0.0/16
 144.48.40.0/21
 144.48.92.0/22
