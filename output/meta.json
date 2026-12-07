@@ -2,16 +2,16 @@
   "schema_version": "3.4",
   "project": "ipnova",
   "version": "4.2.2",
-  "generated_at": "2026-11-30T13:52:04.479166+00:00",
+  "generated_at": "2026-12-07T11:32:13.403862+00:00",
   "source": "APNIC delegated + BGP multi-source fusion",
   "build": {
-    "commit_sha": "8ca032b288d77a42c3d4c953b33423b096466bbf",
+    "commit_sha": "44ea1fb9b9213bc57d54dc7327fd0e0696e2c867",
     "user_agent": "ipnova/4.2.2 (+https://github.com/harryheros/ipnova)",
     "python": "3.13.18",
     "ripe": {
       "breaker_tripped": false,
       "consecutive_failures": 0,
-      "phase_seconds": 49.5,
+      "phase_seconds": 69.3,
       "phase_budget_seconds": 900
     }
   },
@@ -42,28 +42,28 @@
       "ips": 345605128
     },
     "HK": {
-      "cidrs": 2752,
-      "ips": 17523528
+      "cidrs": 2751,
+      "ips": 17523784
     },
     "TW": {
-      "cidrs": 764,
-      "ips": 35726600
+      "cidrs": 765,
+      "ips": 35728392
     },
     "MO": {
       "cidrs": 31,
       "ips": 339464
     },
     "JP": {
-      "cidrs": 3269,
-      "ips": 189015816
+      "cidrs": 3267,
+      "ips": 189009160
     },
     "KR": {
       "cidrs": 1092,
       "ips": 112727112
     },
     "SG": {
-      "cidrs": 1833,
-      "ips": 21412680
+      "cidrs": 1836,
+      "ips": 21411656
     }
   },
   "exclusion": {
@@ -86,7 +86,7 @@
       396982
     ],
     "asns_failed": [],
-    "dynamic_prefixes": 35591,
+    "dynamic_prefixes": 35707,
     "static_blacklist": [
       "1.0.0.0/24",
       "1.1.1.0/24",
@@ -99,28 +99,28 @@
     ]
   },
   "parsing": {
-    "lines_processed": 21705,
-    "source_networks": 21705,
-    "cidrs_kept": 21868,
+    "lines_processed": 21706,
+    "source_networks": 21706,
+    "cidrs_kept": 21864,
     "cidrs_excluded": 171,
-    "excluded_source_networks": 90,
+    "excluded_source_networks": 92,
     "parse_errors": 0,
-    "prefixes_before_collapse": 22826,
-    "prefixes_after_collapse": 15266,
+    "prefixes_before_collapse": 22823,
+    "prefixes_after_collapse": 15267,
     "cloud_supplement": {
-      "prefixes_fetched": 6358,
+      "prefixes_fetched": 6362,
       "kept_per_region": {
         "CN": 3329,
-        "SG": 925,
-        "HK": 90,
+        "SG": 929,
         "JP": 33,
+        "HK": 91,
         "KR": 16
       },
-      "dropped_other_country": 459,
+      "dropped_other_country": 458,
       "dropped_unknown": 0,
-      "l0_local_hit": 4175,
-      "cache_hit": 0,
-      "l1_success": 677,
+      "l0_local_hit": 4177,
+      "cache_hit": 1,
+      "l1_success": 679,
       "l2_fallback": 0,
       "l3_fallback": 0,
       "dropped_region_conflict": 0,
@@ -128,7 +128,7 @@
       "handled_by_relocation": 1506,
       "geo_hit": 677,
       "asns_failed": [],
-      "duration_seconds": 11.801,
+      "duration_seconds": 17.335,
       "asn_count": 8,
       "tier1_asn_count": 5,
       "tier2_asn_count": 3
@@ -143,7 +143,7 @@
         "45102": {
           "name": "Alibaba US Technology",
           "source": "ripestat",
-          "parts": 645
+          "parts": 643
         },
         "134963": {
           "name": "Alibaba Cloud Singapore",
@@ -153,12 +153,12 @@
         "132203": {
           "name": "Tencent Cloud International",
           "source": "ripestat",
-          "parts": 521
+          "parts": 526
         },
         "136907": {
           "name": "Huawei Clouds International",
           "source": "ripestat",
-          "parts": 374
+          "parts": 373
         },
         "45090": {
           "name": "Tencent",
@@ -176,8 +176,8 @@
           "parts": 343
         }
       },
-      "located_addresses": 8958976,
-      "kept_addresses": 1767680,
+      "located_addresses": 8959488,
+      "kept_addresses": 1735680,
       "moved_addresses": {
         "SG->AE": 9984,
         "SG->AR": 8448,
@@ -202,15 +202,15 @@
         "SG->PE": 4352,
         "SG->PH": 105984,
         "SG->RU": 35328,
-        "SG->SA": 125696,
+        "SG->SA": 125440,
         "SG->TH": 167168,
         "SG->TR": 35584,
-        "SG->US": 758528,
+        "SG->US": 791296,
         "SG->VN": 25856,
         "SG->ZA": 37632
       },
       "removed_addresses": {
-        "SG": 7191296
+        "SG": 7223808
       },
       "added_addresses": {
         "CN": 2676224,
@@ -230,6 +230,6 @@
     "SG": 300
   },
   "checksum": {
-    "data_json_sha256": "87a57bcf3a000e1496bdcd3198c1938caa4d1d533d43c5adfdee75d9a222b593"
+    "data_json_sha256": "f7c4c4922d96344d29b6b31309608c172c2812805456b296513e17eff4449657"
   }
 }
