@@ -1,10 +1,10 @@
 # Project     : ipnova
 # Version     : 4.2.2
 # Region      : Japan
-# Last Updated: 2026-12-07 11:32:13 UTC
+# Last Updated: 2026-12-14 17:23:31 UTC
 # Source      : APNIC delegated + BGP multi-source fusion
-# Total CIDRs : 3267
-# Total IPs   : 189,009,160
+# Total CIDRs : 3266
+# Total IPs   : 189,008,136
 # Note        : Each region is separated — this file contains Japan only
 # Provenance  : includes a few RFC5737 documentation-reserved CIDRs as
 #               fingerprints; they never route publicly and are safe to ignore
@@ -883,7 +883,6 @@
 103.190.111.0/24
 103.192.68.0/22
 103.192.120.0/22
-103.192.228.0/22
 103.193.12.0/22
 103.193.128.0/22
 103.194.72.0/22

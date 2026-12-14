@@ -1,9 +1,9 @@
 {
   "region": "KR",
   "region_name": "South Korea",
-  "total_cidrs": 1092,
-  "total_ips": 112727112,
-  "generated_at": "2026-12-07T11:32:15.587037+00:00",
+  "total_cidrs": 1072,
+  "total_ips": 112727624,
+  "generated_at": "2026-12-14T17:23:34.446991+00:00",
   "cidrs": [
     "1.11.0.0/16",
     "1.16.0.0/14",
@@ -558,16 +558,7 @@
     "118.103.192.0/19",
     "118.107.160.0/20",
     "118.127.192.0/18",
-    "118.128.0.0/16",
-    "118.129.0.0/18",
-    "118.129.64.0/21",
-    "118.129.72.0/24",
-    "118.129.74.0/23",
-    "118.129.76.0/22",
-    "118.129.80.0/20",
-    "118.129.96.0/19",
-    "118.129.128.0/17",
-    "118.130.0.0/15",
+    "118.128.0.0/14",
     "118.139.192.0/18",
     "118.176.0.0/16",
     "118.216.0.0/13",
@@ -1029,18 +1020,7 @@
     "211.44.128.0/17",
     "211.45.0.0/16",
     "211.46.0.0/15",
-    "211.48.0.0/13",
-    "211.56.0.0/18",
-    "211.56.64.0/19",
-    "211.56.96.0/22",
-    "211.56.100.0/24",
-    "211.56.102.0/23",
-    "211.56.104.0/21",
-    "211.56.112.0/20",
-    "211.56.128.0/17",
-    "211.57.0.0/16",
-    "211.58.0.0/15",
-    "211.60.0.0/14",
+    "211.48.0.0/12",
     "211.104.0.0/13",
     "211.112.0.0/13",
     "211.168.0.0/13",
@@ -5524,79 +5504,7 @@
       "confidence": "high"
     },
     {
-      "cidr": "118.128.0.0/16",
-      "source": "apnic",
-      "asn": null,
-      "tier": null,
-      "level": "L0",
-      "confidence": "high"
-    },
-    {
-      "cidr": "118.129.0.0/18",
-      "source": "apnic",
-      "asn": null,
-      "tier": null,
-      "level": "L0",
-      "confidence": "high"
-    },
-    {
-      "cidr": "118.129.64.0/21",
-      "source": "apnic",
-      "asn": null,
-      "tier": null,
-      "level": "L0",
-      "confidence": "high"
-    },
-    {
-      "cidr": "118.129.72.0/24",
-      "source": "apnic",
-      "asn": null,
-      "tier": null,
-      "level": "L0",
-      "confidence": "high"
-    },
-    {
-      "cidr": "118.129.74.0/23",
-      "source": "apnic",
-      "asn": null,
-      "tier": null,
-      "level": "L0",
-      "confidence": "high"
-    },
-    {
-      "cidr": "118.129.76.0/22",
-      "source": "apnic",
-      "asn": null,
-      "tier": null,
-      "level": "L0",
-      "confidence": "high"
-    },
-    {
-      "cidr": "118.129.80.0/20",
-      "source": "apnic",
-      "asn": null,
-      "tier": null,
-      "level": "L0",
-      "confidence": "high"
-    },
-    {
-      "cidr": "118.129.96.0/19",
-      "source": "apnic",
-      "asn": null,
-      "tier": null,
-      "level": "L0",
-      "confidence": "high"
-    },
-    {
-      "cidr": "118.129.128.0/17",
-      "source": "apnic",
-      "asn": null,
-      "tier": null,
-      "level": "L0",
-      "confidence": "high"
-    },
-    {
-      "cidr": "118.130.0.0/15",
+      "cidr": "118.128.0.0/14",
       "source": "apnic",
       "asn": null,
       "tier": null,
@@ -9292,95 +9200,7 @@
       "confidence": "high"
     },
     {
-      "cidr": "211.48.0.0/13",
-      "source": "apnic",
-      "asn": null,
-      "tier": null,
-      "level": "L0",
-      "confidence": "high"
-    },
-    {
-      "cidr": "211.56.0.0/18",
-      "source": "apnic",
-      "asn": null,
-      "tier": null,
-      "level": "L0",
-      "confidence": "high"
-    },
-    {
-      "cidr": "211.56.64.0/19",
-      "source": "apnic",
-      "asn": null,
-      "tier": null,
-      "level": "L0",
-      "confidence": "high"
-    },
-    {
-      "cidr": "211.56.96.0/22",
-      "source": "apnic",
-      "asn": null,
-      "tier": null,
-      "level": "L0",
-      "confidence": "high"
-    },
-    {
-      "cidr": "211.56.100.0/24",
-      "source": "apnic",
-      "asn": null,
-      "tier": null,
-      "level": "L0",
-      "confidence": "high"
-    },
-    {
-      "cidr": "211.56.102.0/23",
-      "source": "apnic",
-      "asn": null,
-      "tier": null,
-      "level": "L0",
-      "confidence": "high"
-    },
-    {
-      "cidr": "211.56.104.0/21",
-      "source": "apnic",
-      "asn": null,
-      "tier": null,
-      "level": "L0",
-      "confidence": "high"
-    },
-    {
-      "cidr": "211.56.112.0/20",
-      "source": "apnic",
-      "asn": null,
-      "tier": null,
-      "level": "L0",
-      "confidence": "high"
-    },
-    {
-      "cidr": "211.56.128.0/17",
-      "source": "apnic",
-      "asn": null,
-      "tier": null,
-      "level": "L0",
-      "confidence": "high"
-    },
-    {
-      "cidr": "211.57.0.0/16",
-      "source": "apnic",
-      "asn": null,
-      "tier": null,
-      "level": "L0",
-      "confidence": "high"
-    },
-    {
-      "cidr": "211.58.0.0/15",
-      "source": "apnic",
-      "asn": null,
-      "tier": null,
-      "level": "L0",
-      "confidence": "high"
-    },
-    {
-      "cidr": "211.60.0.0/14",
+      "cidr": "211.48.0.0/12",
       "source": "apnic",
       "asn": null,
       "tier": null,

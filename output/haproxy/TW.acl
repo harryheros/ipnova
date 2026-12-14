@@ -1,6 +1,6 @@
 # IPNova — HAProxy ACL — TW (Taiwan)
-# Generated : 2026-12-07 11:32:15 UTC
-# CIDRs     : 765
+# Generated : 2026-12-14 17:23:34 UTC
+# CIDRs     : 766
 # Project   : https://github.com/harryheros/ipnova
 # Note      : output includes a few RFC5737 documentation-reserved
 #             CIDRs as provenance fingerprints; they never route on
@@ -492,7 +492,6 @@
 140.136.0.0/15
 140.138.0.0/16
 141.229.132.0/22
-141.229.138.0/23
 144.79.66.0/23
 144.79.236.0/23
 150.107.56.0/21
@@ -583,6 +582,8 @@
 182.173.0.0/18
 182.233.0.0/16
 182.234.0.0/15
+185.190.17.0/24
+185.190.18.0/24
 187.79.192.0/18
 192.72.3.0/24
 192.72.4.0/22

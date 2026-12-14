@@ -1,6 +1,6 @@
 # IPNova — ipset restore — JP (Japan)
-# Generated : 2026-12-07 11:32:15 UTC
-# CIDRs     : 3267
+# Generated : 2026-12-14 17:23:34 UTC
+# CIDRs     : 3266
 # Project   : https://github.com/harryheros/ipnova
 # Note      : output includes a few RFC5737 documentation-reserved
 #             CIDRs as provenance fingerprints; they never route on
@@ -885,7 +885,6 @@ add ipnova_JP 103.189.188.0/23
 add ipnova_JP 103.190.111.0/24
 add ipnova_JP 103.192.68.0/22
 add ipnova_JP 103.192.120.0/22
-add ipnova_JP 103.192.228.0/22
 add ipnova_JP 103.193.12.0/22
 add ipnova_JP 103.193.128.0/22
 add ipnova_JP 103.194.72.0/22
