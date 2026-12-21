@@ -1,6 +1,6 @@
 # IPNova — ipset restore — SG (Singapore)
-# Generated : 2026-12-14 17:23:34 UTC
-# CIDRs     : 1836
+# Generated : 2026-12-21 08:52:12 UTC
+# CIDRs     : 1839
 # Project   : https://github.com/harryheros/ipnova
 # Note      : output includes a few RFC5737 documentation-reserved
 #             CIDRs as provenance fingerprints; they never route on
@@ -122,7 +122,8 @@ add ipnova_SG 43.122.0.0/16
 add ipnova_SG 43.123.192.0/18
 add ipnova_SG 43.125.0.0/16
 add ipnova_SG 43.126.128.0/17
-add ipnova_SG 43.127.0.0/16
+add ipnova_SG 43.127.0.0/18
+add ipnova_SG 43.127.192.0/18
 add ipnova_SG 43.128.16.0/23
 add ipnova_SG 43.128.64.0/18
 add ipnova_SG 43.128.160.0/19
@@ -589,6 +590,7 @@ add ipnova_SG 103.99.96.0/22
 add ipnova_SG 103.99.115.0/24
 add ipnova_SG 103.99.178.0/23
 add ipnova_SG 103.101.238.0/24
+add ipnova_SG 103.102.218.0/23
 add ipnova_SG 103.102.235.0/24
 add ipnova_SG 103.103.60.0/22
 add ipnova_SG 103.103.152.0/22
@@ -1064,6 +1066,7 @@ add ipnova_SG 139.95.96.0/22
 add ipnova_SG 139.95.144.0/20
 add ipnova_SG 141.229.80.0/23
 add ipnova_SG 141.229.122.0/23
+add ipnova_SG 141.229.222.0/23
 add ipnova_SG 142.70.0.0/16
 add ipnova_SG 142.79.192.0/19
 add ipnova_SG 142.91.96.0/21

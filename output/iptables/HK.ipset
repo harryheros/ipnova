@@ -1,6 +1,6 @@
 # IPNova — ipset restore — HK (Hong Kong)
-# Generated : 2026-12-14 17:23:34 UTC
-# CIDRs     : 2750
+# Generated : 2026-12-21 08:52:12 UTC
+# CIDRs     : 2752
 # Project   : https://github.com/harryheros/ipnova
 # Note      : output includes a few RFC5737 documentation-reserved
 #             CIDRs as provenance fingerprints; they never route on
@@ -76,6 +76,7 @@ add ipnova_HK 43.103.0.0/16
 add ipnova_HK 43.104.0.0/15
 add ipnova_HK 43.117.0.0/18
 add ipnova_HK 43.117.128.0/18
+add ipnova_HK 43.127.64.0/18
 add ipnova_HK 43.128.0.0/20
 add ipnova_HK 43.128.18.0/23
 add ipnova_HK 43.128.20.0/22
@@ -1808,6 +1809,8 @@ add ipnova_HK 141.193.152.0/21
 add ipnova_HK 141.229.28.0/23
 add ipnova_HK 141.229.42.0/23
 add ipnova_HK 141.229.98.0/23
+add ipnova_HK 141.229.208.0/23
+add ipnova_HK 141.229.218.0/23
 add ipnova_HK 143.89.0.0/16
 add ipnova_HK 144.48.4.0/22
 add ipnova_HK 144.48.32.0/22
@@ -2006,6 +2009,7 @@ add ipnova_HK 180.222.200.0/22
 add ipnova_HK 180.233.112.0/21
 add ipnova_HK 180.235.132.0/22
 add ipnova_HK 180.235.136.0/22
+add ipnova_HK 181.232.0.0/18
 add ipnova_HK 182.16.0.0/17
 add ipnova_HK 182.54.128.0/22
 add ipnova_HK 182.152.0.0/15
@@ -2085,9 +2089,7 @@ add ipnova_HK 191.223.32.0/20
 add ipnova_HK 191.223.96.0/19
 add ipnova_HK 191.223.240.0/20
 add ipnova_HK 192.0.2.248/29
-add ipnova_HK 192.75.137.0/24
 add ipnova_HK 192.94.174.0/24
-add ipnova_HK 192.135.99.0/24
 add ipnova_HK 192.152.144.0/24
 add ipnova_HK 192.156.144.0/24
 add ipnova_HK 192.156.220.0/24

@@ -1,10 +1,10 @@
 # Project     : ipnova
 # Version     : 4.2.2
 # Region      : China (Mainland)
-# Last Updated: 2026-12-14 17:23:31 UTC
+# Last Updated: 2026-12-21 08:52:09 UTC
 # Source      : APNIC delegated + BGP multi-source fusion
-# Total CIDRs : 5524
-# Total IPs   : 345,604,616
+# Total CIDRs : 5523
+# Total IPs   : 345,604,360
 # Note        : Each region is separated — this file contains China (Mainland) only
 # Provenance  : includes a few RFC5737 documentation-reserved CIDRs as
 #               fingerprints; they never route publicly and are safe to ignore
@@ -2448,7 +2448,6 @@
 103.205.116.0/22
 103.205.120.0/22
 103.205.136.0/22
-103.205.162.0/24
 103.205.188.0/22
 103.205.192.0/21
 103.205.200.0/22

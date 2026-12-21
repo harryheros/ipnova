@@ -1,10 +1,10 @@
 # Project     : ipnova
 # Version     : 4.2.2
 # Region      : South Korea
-# Last Updated: 2026-12-14 17:23:31 UTC
+# Last Updated: 2026-12-21 08:52:09 UTC
 # Source      : APNIC delegated + BGP multi-source fusion
-# Total CIDRs : 1072
-# Total IPs   : 112,727,624
+# Total CIDRs : 1073
+# Total IPs   : 112,728,136
 # Note        : Each region is separated — this file contains South Korea only
 # Provenance  : includes a few RFC5737 documentation-reserved CIDRs as
 #               fingerprints; they never route publicly and are safe to ignore
@@ -729,6 +729,7 @@
 141.223.0.0/16
 141.229.86.0/23
 141.229.88.0/23
+141.229.198.0/23
 143.248.0.0/16
 144.48.40.0/21
 144.48.92.0/22
