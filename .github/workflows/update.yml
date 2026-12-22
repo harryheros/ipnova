@@ -179,6 +179,29 @@ jobs:
           fi
           python3 scripts/build_global.py "${args[@]}"
 
+      # Signs the global dataset's checksums with Ed25519, so GateNova and
+      # anyone else can tell IPNova's files from a copy changed on a CDN or
+      # mirror (SHA256SUMS.sig, checked against keys/ipnova-data.pub). The
+      # private key is the secret IPNOVA_SIGNING_KEY (PEM); without it, or
+      # if it does not match the committed public key, nothing is published.
+      - name: Sign global dataset
+        shell: bash
+        env:
+          IPNOVA_SIGNING_KEY: ${{ secrets.IPNOVA_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${IPNOVA_SIGNING_KEY:-}" ]; then
+            echo "::error::IPNOVA_SIGNING_KEY is not set; the data branch is published only signed"
+            exit 1
+          fi
+          key="$(mktemp)"; sig="$(mktemp)"
+          trap 'rm -f "$key" "$sig"' EXIT
+          printf '%s\n' "$IPNOVA_SIGNING_KEY" > "$key"
+          openssl pkeyutl -sign -rawin -inkey "$key" -in dist-global/SHA256SUMS -out "$sig"
+          openssl pkeyutl -verify -pubin -inkey keys/ipnova-data.pub -rawin \
+            -in dist-global/SHA256SUMS -sigfile "$sig"
+          { base64 -w0 "$sig"; echo; } > dist-global/SHA256SUMS.sig
+
       - name: Publish data branch
         shell: bash
         env:

@@ -4,6 +4,13 @@ Releases, newest first. The weekly data updates are the
 `chore: update dataset` commits. Versions before 3.1.1 have no GitHub
 release.
 
+## 4.5.0 (2026-12-22)
+
+- **The global dataset is signed.** Every build signs `SHA256SUMS` with IPNova's Ed25519 key into `SHA256SUMS.sig` (base64), so a copy changed on a CDN or mirror can be told from IPNova's files, checksums included. The public key is `keys/ipnova-data.pub`; the data branch README shows the two `openssl` and `sha256sum` commands that check a download. GateNova 1.3.6 and later take country lists only with a good signature.
+- The private key is the repository secret `IPNOVA_SIGNING_KEY`. The run checks each signature against the committed public key and publishes nothing when the secret is missing or does not match.
+- The Asia-Pacific lists and the data itself are unchanged.
+- 71 offline tests.
+
 ## 4.4.0 (2026-12-22)
 
 - **The Asia-Pacific lists use no RIPEstat data.** BGP origins come from one RouteViews snapshot a week (route-views2, University of Oregon, CC BY 4.0), streamed with pybgpkit in about two minutes. RIPEstat's announced prefixes, its geolocation (MaxMind GeoLite2) and its AS holder lookups are gone, with the RIPE circuit breaker, the geolocation cache and its mid-week keep-alive job. An IPNova commercial license now covers these lists too.

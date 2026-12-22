@@ -547,6 +547,7 @@ force-pushed on every build and keeps no history.
 | `country/ipv4/<CC>.txt`, `country/ipv6/<CC>.txt` | Plain CIDR lists |
 | `meta.json` | Sources, per-country counts, build info |
 | `SHA256SUMS` | Checksums of every file |
+| `SHA256SUMS.sig` | IPNova's Ed25519 signature of `SHA256SUMS`, base64 |
 
 Source: the delegation files of APNIC, ARIN, RIPE NCC, LACNIC and AFRINIC,
 and nothing else, for every country. When a registry's own server fails,
@@ -556,6 +557,13 @@ the copy used (`url`, `mirror_of`). The data shows where an address block is
 (ISO 3166 alpha-2, plus registry codes such as `EU` and `AP`). The seven
 Asia-Pacific lists on the main branch are refined with BGP for routing and
 can differ from these files.
+
+To check a download, verify the signature with IPNova's public key
+(`keys/ipnova-data.pub` on the main branch), then the checksums:
+
+    base64 -d SHA256SUMS.sig > sig.bin
+    openssl pkeyutl -verify -pubin -inkey ipnova-data.pub -rawin -in SHA256SUMS -sigfile sig.bin
+    sha256sum -c --ignore-missing SHA256SUMS
 
 Licence: CC BY-NC-SA 4.0 — see the main branch.
 """
@@ -630,7 +638,7 @@ def build(output: Path, previous: dict | None, allow_shrink: bool,
     (output / "meta.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
     (output / "README.md").write_text(DATA_README, encoding="utf-8")
 
-    files = sorted(p for p in output.rglob("*") if p.is_file() and p.name != "SHA256SUMS")
+    files = sorted(p for p in output.rglob("*") if p.is_file() and p.name not in ("SHA256SUMS", "SHA256SUMS.sig"))
     for p in files:
         size = p.stat().st_size
         if size > MAX_FILE_BYTES:

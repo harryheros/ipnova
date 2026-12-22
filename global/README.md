@@ -14,6 +14,7 @@ The files themselves are published on the **[`data` branch](https://github.com/h
 | `country/ipv6/<CC>.txt` | IPv6 CIDR list per country | [Browse](https://github.com/harryheros/ipnova/tree/data/country/ipv6) |
 | `meta.json` | Build time, sources, per-country counts | [View](https://github.com/harryheros/ipnova/blob/data/meta.json) |
 | `SHA256SUMS` | Checksums | [View](https://github.com/harryheros/ipnova/blob/data/SHA256SUMS) |
+| `SHA256SUMS.sig` | IPNova's Ed25519 signature of `SHA256SUMS` | [View](https://github.com/harryheros/ipnova/blob/data/SHA256SUMS.sig) |
 
 Direct URLs:
 
@@ -27,6 +28,16 @@ Mirror (GitHub raw):
 
 ```text
 https://raw.githubusercontent.com/harryheros/ipnova/data/geoip.dat
+```
+
+## Checking a download
+
+`SHA256SUMS.sig` is IPNova's signature of `SHA256SUMS`, made with the key whose public half is [`keys/ipnova-data.pub`](../keys/ipnova-data.pub). A copy changed on a CDN or mirror fails the first command:
+
+```sh
+base64 -d SHA256SUMS.sig > sig.bin
+openssl pkeyutl -verify -pubin -inkey ipnova-data.pub -rawin -in SHA256SUMS -sigfile sig.bin
+sha256sum -c --ignore-missing SHA256SUMS
 ```
 
 ## Notes
