@@ -1,17 +1,17 @@
 {
   "schema_version": "3.4",
   "project": "ipnova",
-  "version": "4.2.2",
-  "generated_at": "2026-12-21T08:52:09.956565+00:00",
+  "version": "4.3.0",
+  "generated_at": "2026-12-22T12:39:04.366171+00:00",
   "source": "APNIC delegated + BGP multi-source fusion",
   "build": {
-    "commit_sha": "29a965276fa2e67fad7fe04986d4b8af5a04306b",
-    "user_agent": "ipnova/4.2.2 (+https://github.com/harryheros/ipnova)",
+    "commit_sha": "676af1dcc24458cb527d9277f5985f6aae79c78f",
+    "user_agent": "ipnova/4.3.0 (+https://github.com/harryheros/ipnova)",
     "python": "3.13.18",
     "ripe": {
       "breaker_tripped": false,
       "consecutive_failures": 0,
-      "phase_seconds": 64.7,
+      "phase_seconds": 49.5,
       "phase_budget_seconds": 900
     }
   },
@@ -43,11 +43,11 @@
     },
     "HK": {
       "cidrs": 2752,
-      "ips": 17556808
+      "ips": 17565256
     },
     "TW": {
-      "cidrs": 766,
-      "ips": 35728392
+      "cidrs": 765,
+      "ips": 35727880
     },
     "MO": {
       "cidrs": 31,
@@ -86,7 +86,7 @@
       396982
     ],
     "asns_failed": [],
-    "dynamic_prefixes": 35715,
+    "dynamic_prefixes": 35686,
     "static_blacklist": [
       "1.0.0.0/24",
       "1.1.1.0/24",
@@ -101,20 +101,20 @@
   "parsing": {
     "lines_processed": 21712,
     "source_networks": 21712,
-    "cidrs_kept": 21852,
-    "cidrs_excluded": 173,
+    "cidrs_kept": 21851,
+    "cidrs_excluded": 172,
     "excluded_source_networks": 96,
     "parse_errors": 0,
-    "prefixes_before_collapse": 22810,
-    "prefixes_after_collapse": 15250,
+    "prefixes_before_collapse": 22809,
+    "prefixes_after_collapse": 15249,
     "cloud_supplement": {
       "prefixes_fetched": 6364,
       "kept_per_region": {
         "CN": 3334,
         "SG": 926,
+        "JP": 33,
         "HK": 91,
-        "KR": 16,
-        "JP": 33
+        "KR": 16
       },
       "dropped_other_country": 456,
       "dropped_unknown": 0,
@@ -128,7 +128,7 @@
       "handled_by_relocation": 1508,
       "geo_hit": 677,
       "asns_failed": [],
-      "duration_seconds": 13.745,
+      "duration_seconds": 11.745,
       "asn_count": 8,
       "tier1_asn_count": 5,
       "tier2_asn_count": 3
@@ -230,6 +230,6 @@
     "SG": 300
   },
   "checksum": {
-    "data_json_sha256": "8225d757dc42b34ac60980afaf96ecf3f391453cf93595d51c227f93687090da"
+    "data_json_sha256": "bf25d3e13c7599a3c4931cbf60d1e142c46f0977ec2204e4063d5db384c9e973"
   }
 }

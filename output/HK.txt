@@ -1,10 +1,10 @@
 # Project     : ipnova
-# Version     : 4.2.2
+# Version     : 4.3.0
 # Region      : Hong Kong
-# Last Updated: 2026-12-21 08:52:09 UTC
+# Last Updated: 2026-12-22 12:39:04 UTC
 # Source      : APNIC delegated + BGP multi-source fusion
 # Total CIDRs : 2752
-# Total IPs   : 17,556,808
+# Total IPs   : 17,565,256
 # Note        : Each region is separated — this file contains Hong Kong only
 # Provenance  : includes a few RFC5737 documentation-reserved CIDRs as
 #               fingerprints; they never route publicly and are safe to ignore
@@ -231,8 +231,7 @@
 43.243.108.0/22
 43.243.160.0/21
 43.243.168.0/22
-43.243.192.0/24
-43.243.194.0/23
+43.243.192.0/22
 43.243.208.0/22
 43.243.220.0/22
 43.243.224.0/22
@@ -2621,6 +2620,7 @@
 203.223.192.0/18
 204.110.8.0/21
 204.152.224.0/21
+204.229.0.0/19
 205.177.0.0/16
 205.204.125.0/24
 205.252.0.0/16

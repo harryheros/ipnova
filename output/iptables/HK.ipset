@@ -1,5 +1,5 @@
 # IPNova — ipset restore — HK (Hong Kong)
-# Generated : 2026-12-21 08:52:12 UTC
+# Generated : 2026-12-22 12:39:06 UTC
 # CIDRs     : 2752
 # Project   : https://github.com/harryheros/ipnova
 # Note      : output includes a few RFC5737 documentation-reserved
@@ -233,8 +233,7 @@ add ipnova_HK 43.243.72.0/22
 add ipnova_HK 43.243.108.0/22
 add ipnova_HK 43.243.160.0/21
 add ipnova_HK 43.243.168.0/22
-add ipnova_HK 43.243.192.0/24
-add ipnova_HK 43.243.194.0/23
+add ipnova_HK 43.243.192.0/22
 add ipnova_HK 43.243.208.0/22
 add ipnova_HK 43.243.220.0/22
 add ipnova_HK 43.243.224.0/22
@@ -2623,6 +2622,7 @@ add ipnova_HK 203.223.178.0/24
 add ipnova_HK 203.223.192.0/18
 add ipnova_HK 204.110.8.0/21
 add ipnova_HK 204.152.224.0/21
+add ipnova_HK 204.229.0.0/19
 add ipnova_HK 205.177.0.0/16
 add ipnova_HK 205.204.125.0/24
 add ipnova_HK 205.252.0.0/16
