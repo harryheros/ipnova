@@ -1,10 +1,11 @@
 # Project     : ipnova
-# Version     : 4.3.0
+# Version     : 4.4.0
 # Region      : Taiwan
-# Last Updated: 2026-12-22 12:39:04 UTC
-# Source      : APNIC delegated + BGP multi-source fusion
-# Total CIDRs : 765
-# Total IPs   : 35,727,880
+# Last Updated: 2026-12-22 16:43:08 UTC
+# Source      : APNIC delegated + RouteViews BGP origins
+# Credit      : uses data provided by RouteViews (routeviews.org), CC BY 4.0
+# Total CIDRs : 766
+# Total IPs   : 35,726,856
 # Note        : Each region is separated — this file contains Taiwan only
 # Provenance  : includes a few RFC5737 documentation-reserved CIDRs as
 #               fingerprints; they never route publicly and are safe to ignore
@@ -170,7 +171,8 @@
 103.117.224.0/22
 103.118.24.0/22
 103.118.148.0/23
-103.119.212.0/22
+103.119.212.0/24
+103.119.214.0/23
 103.120.148.0/22
 103.122.116.0/22
 103.122.124.0/22
@@ -321,7 +323,7 @@
 103.191.181.0/24
 103.196.129.0/24
 103.196.131.0/24
-103.196.172.0/22
+103.196.172.0/23
 103.197.158.0/23
 103.197.172.0/22
 103.198.152.0/23
@@ -519,7 +521,7 @@
 160.19.52.0/22
 160.19.90.0/23
 160.25.104.0/23
-160.25.220.0/23
+160.25.221.0/24
 160.30.78.0/23
 160.30.98.0/23
 160.30.210.0/23

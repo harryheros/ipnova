@@ -1,6 +1,6 @@
 # IPNova — ipset restore — JP (Japan)
-# Generated : 2026-12-22 12:39:06 UTC
-# CIDRs     : 3266
+# Generated : 2026-12-22 16:43:10 UTC
+# CIDRs     : 3234
 # Project   : https://github.com/harryheros/ipnova
 # Note      : output includes a few RFC5737 documentation-reserved
 #             CIDRs as provenance fingerprints; they never route on
@@ -22,11 +22,6 @@ add ipnova_JP 1.33.0.0/16
 add ipnova_JP 1.66.0.0/15
 add ipnova_JP 1.72.0.0/13
 add ipnova_JP 1.112.0.0/14
-add ipnova_JP 8.209.192.0/18
-add ipnova_JP 8.211.128.0/18
-add ipnova_JP 8.216.0.0/17
-add ipnova_JP 8.221.128.0/17
-add ipnova_JP 8.222.64.0/18
 add ipnova_JP 14.0.8.0/22
 add ipnova_JP 14.1.4.0/22
 add ipnova_JP 14.1.8.0/21
@@ -39,8 +34,6 @@ add ipnova_JP 14.128.0.0/22
 add ipnova_JP 14.128.16.0/20
 add ipnova_JP 14.128.64.0/18
 add ipnova_JP 14.132.0.0/15
-add ipnova_JP 14.137.152.0/23
-add ipnova_JP 14.137.155.0/24
 add ipnova_JP 14.137.224.0/19
 add ipnova_JP 14.192.32.0/20
 add ipnova_JP 14.192.96.0/19
@@ -152,26 +145,12 @@ add ipnova_JP 42.123.32.0/22
 add ipnova_JP 42.124.0.0/14
 add ipnova_JP 42.144.0.0/13
 add ipnova_JP 42.187.124.0/22
-add ipnova_JP 43.92.0.0/17
-add ipnova_JP 43.108.128.0/17
-add ipnova_JP 43.116.176.0/21
-add ipnova_JP 43.127.128.0/18
-add ipnova_JP 43.128.224.0/19
-add ipnova_JP 43.130.224.0/19
-add ipnova_JP 43.133.0.0/19
-add ipnova_JP 43.133.160.0/19
-add ipnova_JP 43.133.192.0/19
-add ipnova_JP 43.153.128.0/18
-add ipnova_JP 43.161.0.0/18
-add ipnova_JP 43.163.192.0/18
-add ipnova_JP 43.165.128.0/18
-add ipnova_JP 43.167.0.0/16
 add ipnova_JP 43.222.0.0/15
 add ipnova_JP 43.224.32.0/22
 add ipnova_JP 43.224.140.0/22
 add ipnova_JP 43.228.174.0/24
 add ipnova_JP 43.229.16.0/23
-add ipnova_JP 43.229.32.0/22
+add ipnova_JP 43.229.34.0/23
 add ipnova_JP 43.229.240.0/21
 add ipnova_JP 43.230.52.0/22
 add ipnova_JP 43.231.188.0/22
@@ -226,14 +205,6 @@ add ipnova_JP 45.125.240.0/22
 add ipnova_JP 45.126.156.0/22
 add ipnova_JP 45.251.67.0/24
 add ipnova_JP 45.251.132.0/22
-add ipnova_JP 47.74.0.0/18
-add ipnova_JP 47.79.32.0/20
-add ipnova_JP 47.79.80.0/20
-add ipnova_JP 47.79.128.0/18
-add ipnova_JP 47.81.64.0/18
-add ipnova_JP 47.87.192.0/22
-add ipnova_JP 47.91.0.0/19
-add ipnova_JP 47.245.0.0/18
 add ipnova_JP 49.0.16.0/21
 add ipnova_JP 49.0.176.0/21
 add ipnova_JP 49.50.6.0/23
@@ -389,7 +360,6 @@ add ipnova_JP 101.0.16.0/20
 add ipnova_JP 101.1.64.0/18
 add ipnova_JP 101.1.128.0/17
 add ipnova_JP 101.2.128.0/19
-add ipnova_JP 101.32.96.0/23
 add ipnova_JP 101.50.4.0/22
 add ipnova_JP 101.50.32.0/20
 add ipnova_JP 101.50.48.0/21
@@ -1356,6 +1326,9 @@ add ipnova_JP 119.63.192.0/21
 add ipnova_JP 119.72.0.0/16
 add ipnova_JP 119.75.224.0/20
 add ipnova_JP 119.82.8.0/21
+add ipnova_JP 119.82.16.0/24
+add ipnova_JP 119.82.18.0/23
+add ipnova_JP 119.82.20.0/22
 add ipnova_JP 119.82.24.0/21
 add ipnova_JP 119.82.152.0/21
 add ipnova_JP 119.82.160.0/19
@@ -1557,8 +1530,6 @@ add ipnova_JP 124.150.176.0/20
 add ipnova_JP 124.150.192.0/18
 add ipnova_JP 124.154.0.0/16
 add ipnova_JP 124.155.0.0/17
-add ipnova_JP 124.156.208.0/20
-add ipnova_JP 124.156.224.0/20
 add ipnova_JP 124.159.0.0/16
 add ipnova_JP 124.195.144.0/20
 add ipnova_JP 124.208.0.0/13
@@ -1698,7 +1669,6 @@ add ipnova_JP 138.248.64.0/18
 add ipnova_JP 138.252.25.0/24
 add ipnova_JP 138.252.48.0/23
 add ipnova_JP 139.5.168.0/22
-add ipnova_JP 139.95.136.0/21
 add ipnova_JP 139.101.0.0/16
 add ipnova_JP 139.152.0.0/16
 add ipnova_JP 139.154.0.0/16
@@ -1739,7 +1709,7 @@ add ipnova_JP 149.54.128.0/17
 add ipnova_JP 149.234.188.0/24
 add ipnova_JP 149.234.190.0/24
 add ipnova_JP 150.1.0.0/16
-add ipnova_JP 150.2.0.0/15
+add ipnova_JP 150.3.0.0/16
 add ipnova_JP 150.4.0.0/16
 add ipnova_JP 150.5.64.0/18
 add ipnova_JP 150.6.0.0/15
@@ -1778,8 +1748,6 @@ add ipnova_JP 150.95.96.0/21
 add ipnova_JP 150.95.128.0/17
 add ipnova_JP 150.96.0.0/14
 add ipnova_JP 150.100.0.0/16
-add ipnova_JP 150.109.140.0/23
-add ipnova_JP 150.109.192.0/20
 add ipnova_JP 150.147.0.0/16
 add ipnova_JP 150.246.0.0/16
 add ipnova_JP 150.249.0.0/16

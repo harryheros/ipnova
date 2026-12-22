@@ -1,18 +1,19 @@
 {
-  "schema_version": "3.4",
+  "schema_version": "3.5",
   "project": "ipnova",
-  "version": "4.3.0",
-  "generated_at": "2026-12-22T12:39:04.366171+00:00",
-  "source": "APNIC delegated + BGP multi-source fusion",
+  "version": "4.4.0",
+  "generated_at": "2026-12-22T16:43:08.559460+00:00",
+  "source": "APNIC delegated + RouteViews BGP origins (route-views2)",
   "build": {
-    "commit_sha": "676af1dcc24458cb527d9277f5985f6aae79c78f",
-    "user_agent": "ipnova/4.3.0 (+https://github.com/harryheros/ipnova)",
+    "commit_sha": "366bfad43edeb8946f07c2345f26d187a4614a4d",
+    "user_agent": "ipnova/4.4.0 (+https://github.com/harryheros/ipnova)",
     "python": "3.13.18",
-    "ripe": {
-      "breaker_tripped": false,
-      "consecutive_failures": 0,
-      "phase_seconds": 49.5,
-      "phase_budget_seconds": 900
+    "bgp": {
+      "collector": "route-views2",
+      "snapshot": "rib.20261222.1600.bz2",
+      "peers": 20,
+      "routes": 18740986,
+      "credit": "Data provided by RouteViews (https://www.routeviews.org/), CC BY 4.0"
     }
   },
   "provenance": {
@@ -38,36 +39,36 @@
   },
   "counts": {
     "CN": {
-      "cidrs": 5523,
-      "ips": 345604360
+      "cidrs": 5526,
+      "ips": 345647368
     },
     "HK": {
-      "cidrs": 2752,
-      "ips": 17565256
+      "cidrs": 2547,
+      "ips": 14811976
     },
     "TW": {
-      "cidrs": 765,
-      "ips": 35727880
+      "cidrs": 766,
+      "ips": 35726856
     },
     "MO": {
       "cidrs": 31,
       "ips": 339464
     },
     "JP": {
-      "cidrs": 3266,
-      "ips": 189022216
+      "cidrs": 3234,
+      "ips": 188488200
     },
     "KR": {
-      "cidrs": 1073,
-      "ips": 112728136
+      "cidrs": 1047,
+      "ips": 112469320
     },
     "SG": {
-      "cidrs": 1839,
-      "ips": 21347144
+      "cidrs": 1668,
+      "ips": 25468744
     }
   },
   "exclusion": {
-    "mode": "dynamic+static",
+    "mode": "routeviews+static",
     "asns_total": 14,
     "asns_succeeded": [
       8069,
@@ -86,7 +87,7 @@
       396982
     ],
     "asns_failed": [],
-    "dynamic_prefixes": 35686,
+    "dynamic_prefixes": 35595,
     "static_blacklist": [
       "1.0.0.0/24",
       "1.1.1.0/24",
@@ -99,36 +100,22 @@
     ]
   },
   "parsing": {
-    "lines_processed": 21712,
-    "source_networks": 21712,
-    "cidrs_kept": 21851,
-    "cidrs_excluded": 172,
+    "lines_processed": 21711,
+    "source_networks": 21711,
+    "cidrs_kept": 21852,
+    "cidrs_excluded": 178,
     "excluded_source_networks": 96,
     "parse_errors": 0,
-    "prefixes_before_collapse": 22809,
-    "prefixes_after_collapse": 15249,
+    "prefixes_before_collapse": 21905,
+    "prefixes_after_collapse": 14819,
     "cloud_supplement": {
-      "prefixes_fetched": 6364,
-      "kept_per_region": {
-        "CN": 3334,
-        "SG": 926,
-        "JP": 33,
-        "HK": 91,
-        "KR": 16
-      },
-      "dropped_other_country": 456,
-      "dropped_unknown": 0,
-      "l0_local_hit": 4179,
-      "cache_hit": 0,
-      "l1_success": 677,
-      "l2_fallback": 0,
-      "l3_fallback": 0,
+      "prefixes_fetched": 6304,
+      "kept_per_region": {},
+      "l0_local_hit": 5428,
+      "dropped_no_location": 672,
       "dropped_region_conflict": 0,
       "trimmed_region_conflict": 0,
-      "handled_by_relocation": 1508,
-      "geo_hit": 677,
-      "asns_failed": [],
-      "duration_seconds": 11.745,
+      "handled_by_relocation": 204,
       "asn_count": 8,
       "tier1_asn_count": 5,
       "tier2_asn_count": 3
@@ -137,87 +124,57 @@
       "asns": {
         "37963": {
           "name": "Aliyun Computing",
-          "source": "ripestat",
-          "parts": 293
-        },
-        "45102": {
-          "name": "Alibaba US Technology",
-          "source": "ripestat",
-          "parts": 646
-        },
-        "134963": {
-          "name": "Alibaba Cloud Singapore",
-          "source": "ripestat",
-          "parts": 91
-        },
-        "132203": {
-          "name": "Tencent Cloud International",
-          "source": "ripestat",
-          "parts": 529
-        },
-        "136907": {
-          "name": "Huawei Clouds International",
-          "source": "ripestat",
-          "parts": 373
-        },
-        "45090": {
-          "name": "Tencent",
-          "source": "ripestat",
-          "parts": 1101
+          "source": "routeviews",
+          "routes": 738
         },
         "38365": {
           "name": "Baidu",
-          "source": "ripestat",
-          "parts": 33
+          "source": "routeviews",
+          "routes": 122
+        },
+        "45090": {
+          "name": "Tencent",
+          "source": "routeviews",
+          "routes": 2207
+        },
+        "45102": {
+          "name": "Alibaba US Technology",
+          "source": "routeviews",
+          "routes": 1210
         },
         "58593": {
           "name": "Azure China (21Vianet Blue Cloud)",
-          "source": "ripestat",
-          "parts": 343
+          "source": "routeviews",
+          "routes": 37
+        },
+        "132203": {
+          "name": "Tencent Cloud International",
+          "source": "routeviews",
+          "routes": 1161
+        },
+        "134963": {
+          "name": "Alibaba Cloud Singapore",
+          "source": "routeviews",
+          "routes": 259
+        },
+        "136907": {
+          "name": "Huawei Clouds International",
+          "source": "routeviews",
+          "routes": 570
         }
       },
-      "located_addresses": 9066752,
-      "kept_addresses": 1777408,
+      "not_registered_in_cn": [],
+      "rule": "registered in SG, originated by a mainland China cloud ASN",
       "moved_addresses": {
-        "SG->AE": 9984,
-        "SG->AR": 8448,
-        "SG->BR": 167168,
-        "SG->CL": 29952,
-        "SG->CN": 2676224,
-        "SG->CO": 1536,
-        "SG->DE": 353280,
-        "SG->EG": 24064,
-        "SG->FR": 50176,
-        "SG->GB": 83968,
-        "SG->HK": 1650176,
-        "SG->ID": 176896,
-        "SG->IE": 26112,
-        "SG->JP": 384768,
-        "SG->KE": 768,
-        "SG->KR": 207872,
-        "SG->MX": 82176,
-        "SG->MY": 20992,
-        "SG->NG": 5120,
-        "SG->NL": 1024,
-        "SG->PE": 4352,
-        "SG->PH": 105984,
-        "SG->RU": 35328,
-        "SG->SA": 125440,
-        "SG->TH": 167168,
-        "SG->TR": 35584,
-        "SG->US": 791296,
-        "SG->VN": 25856,
-        "SG->ZA": 37632
+        "SG->CN": 2719232
       },
       "removed_addresses": {
-        "SG": 7289344
+        "SG": 2719232
       },
       "added_addresses": {
-        "CN": 2676224,
-        "HK": 1650176,
-        "JP": 384768,
-        "KR": 207872
-      }
+        "CN": 2719232
+      },
+      "left_in_place": {}
     }
   },
   "sanity_thresholds": {
@@ -230,6 +187,6 @@
     "SG": 300
   },
   "checksum": {
-    "data_json_sha256": "bf25d3e13c7599a3c4931cbf60d1e142c46f0977ec2204e4063d5db384c9e973"
+    "data_json_sha256": "f8ac4c688afff0bfe7d1d89db5d2fceda5a8b6371ffc681001efe43d5f8105f0"
   }
 }
