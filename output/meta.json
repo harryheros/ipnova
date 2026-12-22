@@ -1,18 +1,18 @@
 {
   "schema_version": "3.5",
   "project": "ipnova",
-  "version": "4.4.0",
-  "generated_at": "2026-12-22T16:43:08.559460+00:00",
+  "version": "4.5.0",
+  "generated_at": "2026-12-22T23:18:45.171210+00:00",
   "source": "APNIC delegated + RouteViews BGP origins (route-views2)",
   "build": {
-    "commit_sha": "366bfad43edeb8946f07c2345f26d187a4614a4d",
-    "user_agent": "ipnova/4.4.0 (+https://github.com/harryheros/ipnova)",
+    "commit_sha": "85989d4bb77f5a916c5a00becd3aff3f2c62921f",
+    "user_agent": "ipnova/4.5.0 (+https://github.com/harryheros/ipnova)",
     "python": "3.13.18",
     "bgp": {
       "collector": "route-views2",
-      "snapshot": "rib.20261222.1600.bz2",
+      "snapshot": "rib.20261222.2200.bz2",
       "peers": 20,
-      "routes": 18740986,
+      "routes": 18742261,
       "credit": "Data provided by RouteViews (https://www.routeviews.org/), CC BY 4.0"
     }
   },
@@ -87,7 +87,7 @@
       396982
     ],
     "asns_failed": [],
-    "dynamic_prefixes": 35595,
+    "dynamic_prefixes": 35580,
     "static_blacklist": [
       "1.0.0.0/24",
       "1.1.1.0/24",
@@ -187,6 +187,6 @@
     "SG": 300
   },
   "checksum": {
-    "data_json_sha256": "f8ac4c688afff0bfe7d1d89db5d2fceda5a8b6371ffc681001efe43d5f8105f0"
+    "data_json_sha256": "536b38bf4b35bbabf34eba46c6fcce3756096fb52f2a9c4f7319a9f9c7ee5bce"
   }
 }

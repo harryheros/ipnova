@@ -3,7 +3,7 @@
   "region_name": "China (Mainland)",
   "total_cidrs": 5526,
   "total_ips": 345647368,
-  "generated_at": "2026-12-22T16:43:10.697762+00:00",
+  "generated_at": "2026-12-22T23:18:46.577968+00:00",
   "cidrs": [
     "1.0.1.0/24",
     "1.0.2.0/23",

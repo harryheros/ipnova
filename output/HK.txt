@@ -1,7 +1,7 @@
 # Project     : ipnova
-# Version     : 4.4.0
+# Version     : 4.5.0
 # Region      : Hong Kong
-# Last Updated: 2026-12-22 16:43:08 UTC
+# Last Updated: 2026-12-22 23:18:45 UTC
 # Source      : APNIC delegated + RouteViews BGP origins
 # Credit      : uses data provided by RouteViews (routeviews.org), CC BY 4.0
 # Total CIDRs : 2547

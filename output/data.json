@@ -1,8 +1,8 @@
 {
   "schema_version": "3.5",
   "project": "ipnova",
-  "version": "4.4.0",
-  "generated_at": "2026-12-22T16:43:08.559460+00:00",
+  "version": "4.5.0",
+  "generated_at": "2026-12-22T23:18:45.171210+00:00",
   "regions": {
     "CN": {
       "region_code": "CN",
