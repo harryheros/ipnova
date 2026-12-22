@@ -13,7 +13,6 @@ for _p in (str(ROOT), str(ROOT / "scripts")):
         sys.path.insert(0, _p)
 
 import build_global as bg  # noqa: E402
-from regions import TARGET_REGIONS  # noqa: E402
 
 
 def rir(registry: str, rows: list[str], serial: str = "20261102", end: str = "20261101") -> str:
@@ -26,7 +25,7 @@ def fixtures() -> dict:
     return {
         "apnic": rir("apnic", [
             "apnic|AU|ipv4|1.0.0.0|256|20110811|assigned|A1",
-            "apnic|CN|ipv4|1.0.1.0|256|20110414|allocated|A2",      # replaced by IPNova CN
+            "apnic|CN|ipv4|1.0.1.0|256|20110414|allocated|A2",
             "apnic|AU|ipv4|1.1.0.0|768|20110811|allocated|A3",       # non power of two
             "apnic|AP|ipv4|1.2.0.0|256|20110811|allocated|A4",       # registry code kept
             "apnic|JP|ipv6|2001:200::|23|19990813|allocated|A5",
@@ -36,7 +35,7 @@ def fixtures() -> dict:
         ]),
         "arin": rir("arin", [
             "arin|US|ipv4|3.0.0.0|16777216|19880223|allocated|B1",
-            "arin|US|ipv4|8.128.0.0|4194304|20181019|allocated|B2",  # IPNova puts part in SG
+            "arin|US|ipv4|8.128.0.0|4194304|20181019|allocated|B2",  # stays US: registry data only
             "arin|CA|ipv4|24.0.0.0|65536|19950101|allocated|B3",
             "arin|US|ipv6|2600::|12|20060920|allocated|B4",
         ]),
@@ -56,17 +55,6 @@ def fixtures() -> dict:
     }
 
 
-def regions_dir(tmp: Path) -> Path:
-    d = tmp / "regions"
-    d.mkdir()
-    for cc in TARGET_REGIONS:
-        nets = {"CN": ["1.0.1.0/24", "1.0.2.0/23"], "SG": ["8.128.0.0/16"]}.get(cc, [])
-        if not nets:
-            nets = [f"203.0.113.{8 * list(TARGET_REGIONS).index(cc)}/29"]
-        (d / f"{cc}.txt").write_text("# header\n" + "\n".join(nets) + "\n", encoding="utf-8")
-    return d
-
-
 def test_parse_delegated():
     p, info = bg.parse_delegated(fixtures()["apnic"], "apnic")
     assert info["serial"] == "20261102"
@@ -82,22 +70,33 @@ def test_make_exclusive_and_subtract():
     assert bg.merge([(5, 9), (0, 4), (20, 30), (25, 40)]) == [(0, 9), (20, 40)]
 
 
-def test_build_countries_overrides_apac():
-    with tempfile.TemporaryDirectory() as d:
-        regions = bg.load_region_cidrs(regions_dir(Path(d)))
+def test_build_countries_is_registry_only():
+    """Every country, the seven Asia-Pacific regions included, is what the
+    registries say: the BGP-refined regional lists (output/) never reach the
+    global dataset, so it holds registry data only. Only IPNova's RFC 5737
+    canaries are added, one per region."""
     parsed = [bg.parse_delegated(t, n)[0] for n, t in fixtures().items()]
-    per, stats = bg.build_countries(parsed, regions)
-    assert [str(n) for n in per["CN"]["ipv4"]] == ["1.0.1.0/24", "1.0.2.0/23"]
-    assert [str(n) for n in per["SG"]["ipv4"]] == ["8.128.0.0/16"]
-    # SG space removed from the US registration
-    us = per["US"]["ipv4"]
-    assert not any(n.overlaps(ipaddress.ip_network("8.128.0.0/16")) for n in us)
-    assert any(n.overlaps(ipaddress.ip_network("8.129.0.0/16")) for n in us)
+    per, stats = bg.build_countries(parsed)
+    assert [str(n) for n in per["CN"]["ipv4"]] == ["1.0.1.0/24", "192.0.2.240/29"]
+    # the whole ARIN registration stays US; nothing is moved to SG
+    assert [str(n) for n in per["US"]["ipv4"]] == ["3.0.0.0/8", "8.128.0.0/10"]
+    assert [str(n) for n in per["SG"]["ipv4"]] == ["203.0.113.240/29"]
     assert [str(n) for n in per["AU"]["ipv4"]] == ["1.0.0.0/24", "1.1.0.0/23", "1.1.2.0/24"]
     assert "AP" in per and "EU" in per and "ZZ" not in per
     assert per["JP"]["ipv6"] == [ipaddress.ip_network("2001:200::/23")]
     # overlapping RIPE NL record inside the ARIN CA block is trimmed
     assert "NL" not in per and stats["conflicts_trimmed"]["ipv4"] == 1
+    from regions import CANARY_CIDRS
+    assert stats["canary_cidrs"] == CANARY_CIDRS
+    assert "apac_ipv4_from_ipnova" not in stats
+
+
+def test_build_reads_no_regional_lists():
+    import inspect
+    assert "regions_dir" not in inspect.signature(bg.build).parameters
+    assert not hasattr(bg, "load_region_cidrs")
+    src = (ROOT / "scripts" / "build_global.py").read_text(encoding="utf-8")
+    assert "--regions-dir" not in src and "output/" not in src.split("DATA_README")[0]
 
 
 def test_geoip_dat_roundtrip_and_protobuf():
@@ -143,9 +142,9 @@ def test_full_build_and_shrink_guard():
         return  # CI installs both
     with tempfile.TemporaryDirectory() as d:
         d = Path(d)
-        rd = regions_dir(d)
         out = d / "dist"
-        meta = bg.build(out, rd, None, False, texts=fixtures())
+        meta = bg.build(out, None, False, texts=fixtures())
+        assert "IPNova" not in meta["source"] and meta["meaning"] == "registration country, not geolocation"
         names = sorted(p.relative_to(out).as_posix() for p in out.rglob("*") if p.is_file())
         assert {"geoip.dat", "ipnova-global-country.mmdb", "meta.json", "SHA256SUMS",
                 "README.md", "country/ipv4/US.txt", "country/ipv6/DE.txt"} <= set(names)
@@ -158,12 +157,12 @@ def test_full_build_and_shrink_guard():
         prev = json.loads(json.dumps(meta))
         prev["totals"]["ipv4_addresses"] *= 2
         try:
-            bg.build(d / "dist2", rd, prev, False, texts=fixtures())
+            bg.build(d / "dist2", prev, False, texts=fixtures())
         except bg.GlobalBuildError as e:
             assert "ipv4_addresses" in str(e)
         else:
             raise AssertionError("shrink guard did not trigger")
-        bg.build(d / "dist3", rd, prev, True, texts=fixtures())  # --allow-shrink
+        bg.build(d / "dist3", prev, True, texts=fixtures())  # --allow-shrink
 
 
 def test_private_blocks_valid():
@@ -284,14 +283,13 @@ def test_unreachable_registry_is_taken_from_a_mirror():
     files.update(served(AT_RIPE, afrinic(serial=today, end=today)))
     with tempfile.TemporaryDirectory() as d, Network(files):
         d = Path(d)
-        rd = regions_dir(d)
-        meta = bg.build(d / "dist", rd, None, False)
+        meta = bg.build(d / "dist", None, False)
         # The check against last week's copy is wired through: a published
         # AFRINIC file newer than the mirror's stops the build.
         prev = json.loads(json.dumps(meta))
         prev["sources"]["afrinic"].update(serial="20991231", enddate="20991230")
         try:
-            bg.build(d / "dist2", rd, prev, False)
+            bg.build(d / "dist2", prev, False)
         except bg.GlobalBuildError as e:
             assert "older than the copy published last time" in str(e)
         else:

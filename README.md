@@ -1,8 +1,8 @@
 # IPNova
 
-> Routing-aware IP dataset: seven Asia-Pacific regions refined with BGP, and every country from all five RIRs.
+> Routing-aware IP dataset: seven Asia-Pacific regions refined with BGP, and every country straight from all five RIRs.
 
-[![Version](https://img.shields.io/badge/version-v4.2.2-blue.svg)](https://github.com/harryheros/ipnova/releases)
+[![Version](https://img.shields.io/badge/version-v4.3.0-blue.svg)](https://github.com/harryheros/ipnova/releases)
 [![License](https://img.shields.io/badge/license-CC%20BY--NC--SA%204.0-blue.svg)](#license-and-names)
 [![Weekly update](https://github.com/harryheros/ipnova/actions/workflows/update.yml/badge.svg)](https://github.com/harryheros/ipnova/actions/workflows/update.yml)
 [![Sources](https://img.shields.io/badge/sources-5%20RIRs%20%2B%20BGP-orange)](#data-sources)
@@ -12,7 +12,7 @@
 IPNova is an IP dataset for networking, security, compliance and attribution work. It shows where address space is registered, routed and, for cloud providers, operated. It is not a geolocation database for end users.
 
 - [**Asia-Pacific regions**](#asia-pacific-regions): CN, HK, TW, MO, JP, KR and SG, IPv4. Built from APNIC data, refined with BGP announcements.
-- [**Global dataset**](#global-dataset): every country, IPv4 and IPv6. Built from all five Regional Internet Registries.
+- [**Global dataset**](#global-dataset): every country, IPv4 and IPv6. Registry data only, from all five Regional Internet Registries.
 
 > [!NOTE]
 > **License**: [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) for all versions, including historical commits. Commercial use requires a separate written license — see [COMMERCIAL_LICENSE.md](./COMMERCIAL_LICENSE.md).
@@ -49,7 +49,7 @@ https://cdn.jsdelivr.net/gh/harryheros/ipnova@data/geoip.dat
 https://cdn.jsdelivr.net/gh/harryheros/ipnova@data/ipnova-global-country.mmdb
 ```
 
-- Country codes mean where a block is **registered**. CN, HK, TW, MO, JP, KR and SG IPv4 comes from the Asia-Pacific pipeline, so both parts agree; space registered in those seven that the pipeline leaves out (anycast and CDN networks, cloud space operated elsewhere) has no country code.
+- Country codes mean where a block is **registered**, for every country: the files hold registry data only, with nothing taken from BGP or geolocation. The Asia-Pacific lists are refined for routing, so for those seven regions the two can differ (anycast and CDN networks, cloud space operated elsewhere).
 - The files live on the [`data` branch](https://github.com/harryheros/ipnova/tree/data), replaced on every build with no history, so the repository does not grow.
 
 ## How it is built
@@ -62,7 +62,7 @@ https://cdn.jsdelivr.net/gh/harryheros/ipnova@data/ipnova-global-country.mmdb
 ### Data sources
 
 - [APNIC](https://www.apnic.net/), [ARIN](https://www.arin.net/), [RIPE NCC](https://www.ripe.net/), [LACNIC](https://www.lacnic.net/) and [AFRINIC](https://afrinic.net/) delegation files, used under each registry's terms.
-- [RIPEstat](https://stat.ripe.net/) for BGP announcements, and for where cloud providers' prefixes are located (RIPEstat geolocation, based on MaxMind GeoLite2: it only decides which region a prefix belongs to, and IPNova publishes no location data), used under the [RIPEstat Service Terms and Conditions](https://www.ripe.net/about-us/legal/ripestat-service-terms-and-conditions/). Commercial products or services based on RIPEstat data need the RIPE NCC's permission; an IPNova commercial license does not include it.
+- [RIPEstat](https://stat.ripe.net/), for the Asia-Pacific lists only: BGP announcements, and where cloud providers' prefixes are located (RIPEstat geolocation, based on MaxMind GeoLite2: it only decides which region a prefix belongs to, and IPNova publishes no location data), used under the [RIPEstat Service Terms and Conditions](https://www.ripe.net/about-us/legal/ripestat-service-terms-and-conditions/). Commercial products or services based on RIPEstat data need the RIPE NCC's permission; an IPNova commercial license does not include it. The global dataset uses no RIPEstat data.
 
 ## Build it yourself
 
@@ -79,7 +79,7 @@ python3 scripts/build_global.py             # Global dataset
 ## License and names
 
 - **Non-commercial use**: permitted under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
-- **Commercial use** (SaaS, API resale, redistribution, paid products, use inside a company beyond research): requires prior written authorization — see [COMMERCIAL_LICENSE.md](./COMMERCIAL_LICENSE.md), or ask at [novaod.com/licensing](https://novaod.com/licensing).
+- **Commercial use** (SaaS, API resale, redistribution, paid products, use inside a company beyond research): requires prior written authorization — see [COMMERCIAL_LICENSE.md](./COMMERCIAL_LICENSE.md), or ask at [novaod.com/licensing](https://novaod.com/licensing). A commercial license covers the global dataset in full; the Asia-Pacific lists also need the RIPE NCC's permission (see [Data sources](#data-sources)).
 - **Project names**: "IPNova", "DomainNova", "ShieldNova", "DNSNova", "RuleNova", "OsNova", "HarryWrt" and "Nova infrastructure toolkit" identify projects by the original author and may not be used for derivative products without attribution.
 - **Provenance**: published files contain documentation-reserved ranges (RFC 5737) that never route on the Internet but make unattributed redistribution detectable.
 - **Trademarks**: MaxMind, GeoIP and GeoLite are trademarks of MaxMind, Inc. IPNova is independent and contains no MaxMind data. The MMDB files use the open MaxMind DB format; `database_type` is set to `GeoLite2-Country` only so existing reader software can open them.

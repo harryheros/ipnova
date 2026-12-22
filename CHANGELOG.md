@@ -4,6 +4,17 @@ Releases, newest first. The weekly data updates are the
 `chore: update dataset` commits. Versions before 3.1.1 have no GitHub
 release.
 
+## 4.3.0 (2026-12-22)
+
+- **The global dataset is registry data only.** Every country, CN, HK, TW, MO, JP, KR and SG included, is what the five registries' delegation files say. Until 4.2.2 those seven took their IPv4 from the Asia-Pacific lists, which are refined with RIPEstat BGP and geolocation data, so the global files carried data derived from RIPEstat. They now carry none, and an IPNova commercial license covers them in full.
+- What this changes in those seven: cloud space operated elsewhere and anycast or CDN blocks are listed where they are registered again, and blocks registered with another registry under those codes are included. Cloud blocks the Asia-Pacific lists took from other countries' registrations (an ARIN block used in Hong Kong, say) stay with the country they are registered in.
+- The canaries are added by the global build itself, one per region as before.
+- `meta.json` (global): `source` names the registries alone; `build.apac_ipv4_from_ipnova` is replaced by `build.canary_cidrs`.
+- `build_global.py` no longer reads `output/`, and `--regions-dir` is gone.
+- The Asia-Pacific lists are unchanged.
+- README and COMMERCIAL_LICENSE.md say which data a commercial license covers.
+- 66 offline tests.
+
 ## 4.2.2 (2026-11-30)
 
 - **The global build no longer stops when one registry's server fails.** On 2026-11-30 `ftp.afrinic.net` dropped every TLS connection, and the global build stopped after three attempts, although RIPE NCC, APNIC and LACNIC all carry AFRINIC's file. The regional lists were updated as usual; the `data` branch kept the 2026-11-23 build. Each registry's file is still taken from the registry first. When that copy fails any check, it now comes from another registry's mirror (RIPE NCC, APNIC and LACNIC for AFRINIC; one or two mirrors for each of the others).

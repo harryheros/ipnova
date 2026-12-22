@@ -3,10 +3,10 @@
 build_global.py — IPNova global country dataset (IPv4 + IPv6).
 
 Source: the delegation files of all five Regional Internet Registries
-(APNIC, ARIN, RIPE NCC, LACNIC, AFRINIC) — first-party registry data only.
-The seven Asia-Pacific regions IPNova already refines (CN/HK/TW/MO/JP/KR/SG)
-use IPNova's own IPv4 results (output/<CC>.txt, BGP-corrected), so the
-global files never disagree with the regional ones.
+(APNIC, ARIN, RIPE NCC, LACNIC, AFRINIC) — registry data only, for every
+country. The Asia-Pacific lists (generate_ip_list.py) are refined with BGP
+for routing and are a separate product: nothing from them reaches this
+dataset. Only IPNova's RFC 5737 canaries are added (regions.CANARY_CIDRS).
 
 Output (one directory, published as the `data` branch by CI):
 
@@ -25,7 +25,7 @@ plus a few registry codes such as EU and AP.
 
 Usage:
     python3 scripts/build_global.py --output dist-global [--previous old_meta.json]
-                                    [--regions-dir output] [--allow-shrink]
+                                    [--allow-shrink]
 """
 from __future__ import annotations
 
@@ -46,7 +46,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 import generate_ip_list as core  # noqa: E402  (USER_AGENT, __version__)
-from regions import TARGET_REGIONS  # noqa: E402
+from regions import CANARY_CIDRS, TARGET_REGIONS  # noqa: E402
 
 log = logging.getLogger("ipnova.global")
 
@@ -340,46 +340,26 @@ def to_cidrs(intervals: list, version: int) -> list:
     return cidrs
 
 
-def load_region_cidrs(regions_dir: Path) -> dict:
-    """IPNova's refined IPv4 lists for the seven regions (output/<CC>.txt)."""
-    out = {}
-    for cc in TARGET_REGIONS:
-        path = regions_dir / f"{cc}.txt"
-        if not path.exists():
-            raise GlobalBuildError(f"{path} missing — run generate_ip_list.py first")
-        ranges = []
-        for line in path.read_text(encoding="utf-8").splitlines():
-            line = line.strip()
-            if not line or line.startswith("#"):
-                continue
-            net = ipaddress.IPv4Network(line, strict=False)
-            ranges.append((int(net.network_address), int(net.broadcast_address)))
-        if not ranges:
-            raise GlobalBuildError(f"{path} is empty")
-        out[cc] = merge(ranges)
-    return out
-
-
-def build_countries(parsed: list, regions: dict) -> tuple[dict, dict]:
+def build_countries(parsed: list) -> tuple[dict, dict]:
     """Combine registry records into exclusive per-country CIDR lists.
 
-    parsed:  list of {"ipv4": [...], "ipv6": [...]} from parse_delegated
-    regions: {cc: [(start, end)]} IPv4 overrides from IPNova
+    parsed: list of {"ipv4": [...], "ipv6": [...]} from parse_delegated
     Returns ({cc: {"ipv4": [IPv4Network], "ipv6": [IPv6Network]}}, stats)
+
+    Every country is what the registries say. The only addition is one
+    RFC 5737 canary per Asia-Pacific region: documentation space that never
+    routes, so it blocks nothing, but it marks copies of this data.
     """
     v4 = [r for p in parsed for r in p["ipv4"]]
     v6 = [r for p in parsed for r in p["ipv6"]]
     v4, c4 = make_exclusive(v4)
     v6, c6 = make_exclusive(v6)
 
-    # IPv4 of the seven regions comes from IPNova; their address space is
-    # removed from every other country first (e.g. an Alibaba Cloud block
-    # registered in the US but announced from Singapore is SG in IPNova).
-    override = [iv for ivs in regions.values() for iv in ivs]
-    v4 = [r for r in v4 if r[2] not in regions]
-    v4 = subtract(v4, override)
-    for cc, ivs in regions.items():
-        v4.extend((s, e, cc) for s, e in ivs)
+    canaries = []
+    for cc, cidr in CANARY_CIDRS.items():
+        net = ipaddress.IPv4Network(cidr)
+        canaries.append((int(net.network_address), int(net.broadcast_address), cc))
+    v4 = subtract(v4, [(s, e) for s, e, _ in canaries]) + canaries
 
     per = {}
     for fam, rows, ver in (("ipv4", v4, 4), ("ipv6", v6, 6)):
@@ -389,7 +369,7 @@ def build_countries(parsed: list, regions: dict) -> tuple[dict, dict]:
         for cc, ivs in by_cc.items():
             per.setdefault(cc, {"ipv4": [], "ipv6": []})[fam] = to_cidrs(merge(ivs), ver)
     stats = {"conflicts_trimmed": {"ipv4": c4, "ipv6": c6},
-             "apac_ipv4_from_ipnova": sorted(regions)}
+             "canary_cidrs": dict(CANARY_CIDRS)}
     return dict(sorted(per.items())), stats
 
 
@@ -568,22 +548,21 @@ force-pushed on every build and keeps no history.
 | `meta.json` | Sources, per-country counts, build info |
 | `SHA256SUMS` | Checksums of every file |
 
-Source: the delegation files of APNIC, ARIN, RIPE NCC, LACNIC and AFRINIC.
-When a registry's own server fails, its file comes from another registry's
-mirror of it; `meta.json` then names the copy used (`url`, `mirror_of`).
-CN / HK / TW / MO / JP / KR / SG IPv4 comes from IPNova's routing-aware
-pipeline. The data shows where an address block is **registered**, not
-where it is used. Space registered in those seven regions that IPNova
-leaves out (anycast and CDN networks, cloud space operated elsewhere) has
-no country code. Country codes are the registries' own (ISO 3166 alpha-2,
-plus registry codes such as `EU` and `AP`).
+Source: the delegation files of APNIC, ARIN, RIPE NCC, LACNIC and AFRINIC,
+and nothing else, for every country. When a registry's own server fails,
+its file comes from another registry's mirror of it; `meta.json` then names
+the copy used (`url`, `mirror_of`). The data shows where an address block is
+**registered**, not where it is used. Country codes are the registries' own
+(ISO 3166 alpha-2, plus registry codes such as `EU` and `AP`). The seven
+Asia-Pacific lists on the main branch are refined with BGP for routing and
+can differ from these files.
 
 Licence: CC BY-NC-SA 4.0 — see the main branch.
 """
 
 
-def build(output: Path, regions_dir: Path, previous: dict | None,
-          allow_shrink: bool, texts: dict | None = None) -> dict:
+def build(output: Path, previous: dict | None, allow_shrink: bool,
+          texts: dict | None = None) -> dict:
     """texts: optional {registry: file content} (tests); otherwise downloaded."""
     output.mkdir(parents=True, exist_ok=True)
     parsed, sources = [], {}
@@ -601,7 +580,7 @@ def build(output: Path, regions_dir: Path, previous: dict | None,
         parsed.append(p)
         sources[name] = info
 
-    per, bstats = build_countries(parsed, load_region_cidrs(regions_dir))
+    per, bstats = build_countries(parsed)
 
     v4_total = sum(n.num_addresses for f in per.values() for n in f["ipv4"])
     v6_48 = sum(n.num_addresses >> 80 if n.prefixlen <= 48 else 1
@@ -611,8 +590,7 @@ def build(output: Path, regions_dir: Path, previous: dict | None,
         "dataset": "global",
         "version": core.__version__,
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "source": "RIR delegation files (APNIC, ARIN, RIPE NCC, LACNIC, AFRINIC); "
-                  "CN/HK/TW/MO/JP/KR/SG IPv4 from IPNova",
+        "source": "RIR delegation files (APNIC, ARIN, RIPE NCC, LACNIC, AFRINIC) only",
         "meaning": "registration country, not geolocation",
         "sources": sources,
         "build": bstats,
@@ -673,7 +651,6 @@ def build(output: Path, regions_dir: Path, previous: dict | None,
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Build the IPNova global country dataset")
     ap.add_argument("--output", default="dist-global")
-    ap.add_argument("--regions-dir", default=str(ROOT / "output"))
     ap.add_argument("--previous", help="meta.json of the last published global build")
     ap.add_argument("--allow-shrink", action="store_true")
     args = ap.parse_args(argv)
@@ -686,7 +663,7 @@ def main(argv=None) -> int:
         except (OSError, json.JSONDecodeError):
             log.warning("could not read %s; shrink guard skipped", args.previous)
     try:
-        build(Path(args.output), Path(args.regions_dir), previous, args.allow_shrink)
+        build(Path(args.output), previous, args.allow_shrink)
     except GlobalBuildError as e:
         log.error("%s", e)
         return 1

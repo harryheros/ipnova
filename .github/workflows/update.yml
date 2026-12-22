@@ -199,8 +199,8 @@ jobs:
       # Global dataset (all RIRs, IPv4 + IPv6) -> `data` branch. The branch
       # is force-pushed with a single commit every run, so its size never
       # grows with history (a weekly binary commit on main would add
-      # ~1 GB/year). Runs after the regional data is committed: the seven
-      # regions' IPv4 comes from the output/ files just built.
+      # ~1 GB/year). Registry data only: it reads nothing from output/, so
+      # RIPEstat (used by the regional lists) never reaches it.
       - name: Build global dataset
         shell: bash
         run: |
@@ -248,11 +248,12 @@ jobs:
               ripe, cs, rel = {}, {}, {}
           stale = sorted(a for a, s in (rel.get("asns") or {}).items() if s.get("source") != "ripestat")
           if ripe.get("breaker_tripped") or cs.get("asns_failed") or stale:
-              print("\n> [!WARNING]\n> **Degraded build** — RIPE Stat budget ran out or failed "
+              print("\n> [!WARNING]\n> **Asia-Pacific lists: degraded build** — RIPE Stat budget ran out or failed "
                     f"(breaker: {ripe.get('breaker_tripped')}, failed ASNs: {cs.get('asns_failed') or 'none'}, "
                     f"location from cache or missing: {', '.join(stale) or 'none'}). "
                     "CN's APNIC space is unaffected; cloud space for the other regions may be incomplete or "
-                    "still listed where it is registered this week.")
+                    "still listed where it is registered this week. The global dataset uses no RIPE Stat "
+                    "data and is unaffected.")
           PY
 
   notify-failure:

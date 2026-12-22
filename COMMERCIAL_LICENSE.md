@@ -32,6 +32,13 @@ The following uses require explicit prior written authorization from the author:
 
 ---
 
+## Which Data a Commercial License Covers
+
+- **The global dataset** (`data` branch: `geoip.dat`, `ipnova-global-country.mmdb`, `country/` lists): built from the five Regional Internet Registries' delegation files only, plus IPNova's own canaries. A commercial license covers it in full.
+- **The Asia-Pacific lists** (`output/` on the main branch): refined with RIPEstat data, both BGP announcements and geolocation, which comes from MaxMind GeoLite2. RIPEstat's terms reserve commercial use to the RIPE NCC's written permission, and an IPNova license cannot grant that. Use these lists commercially only with those permissions, or ask about a registry-only build.
+
+---
+
 ## Contact
 
 For commercial licensing inquiries, including enterprise plans, OEM rights, API redistribution, and white-label deployment:
