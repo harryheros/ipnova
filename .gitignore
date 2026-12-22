@@ -13,9 +13,6 @@ output/output/
 output/ipnova-formats.tar.gz
 output/SHA256SUMS
 
-# Geolocation cache — large (~1MB), derived data, stored via GitHub Actions
-# cache instead of git history to avoid unbounded repo growth (~13MB/year).
-# CI restores this from cache before generate_ip_list.py runs, and saves it
-# after, so warm runs still benefit from the 168h TTL speedup.
+# Left by builds before 4.4.0 (RIPEstat geolocation cache); never committed.
 output/.geoloc_cache.json
 dist-global/

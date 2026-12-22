@@ -10,7 +10,7 @@ Hard gates (exit 1):
   - no cross-region CIDR overlap
 
 Soft signals (warnings only):
-  - L2 fallback ratio, RIPE circuit breaker state
+  - a build without BGP data (static anycast list only, no cloud space)
   - DNS sample regressions (DNS answers jitter; never block a publish)
 
 Usage:
@@ -53,16 +53,7 @@ def configure(output_dir):
     META_PATH = OUTPUT_DIR / "meta.json"
     REGION_FILES = {cc: OUTPUT_DIR / f"{cc}.txt" for cc in TARGET_REGIONS}
 
-# L2 fallback ratio threshold.
-# Postmortem 5.2 measured the healthy baseline at ~0.6% (32 / 5745 prefixes).
-# Anything beyond a few percent indicates L1 (RIPEstat geoloc) is degraded
-# and prefixes are silently falling back to "ASN holder country", which
-# over-attributes overseas regions of CN cloud ASNs to CN. This is a
-# health signal, not a correctness gate — we warn loudly but do not fail
-# the build so transient RIPEstat hiccups don't block weekly publishes.
-# Real correctness gates are MIN_CN_CIDRS, MAX_HK_CIDRS, and cross-region
-# overlap detection, all of which still fail.
-MAX_L2_RATIO = 0.10
+
 _NETWORK_KEYS = {}
 # HK's APNIC allocation is naturally small and stable around the low
 # thousands. A sudden jump beyond MAX_HK_CIDRS suggests an upstream
@@ -199,33 +190,19 @@ def check_integrity(meta: dict, region_nets: dict):
 
 
 def check_meta(meta: dict, region_counts: dict):
-    ripe = (meta.get("build", {}) or {}).get("ripe") or {}
-    if ripe.get("breaker_tripped"):
-        warn("RIPE circuit breaker tripped during the build — cloud supplement "
-             "and/or exclusion data may be incomplete.")
-
-    # cloud_supplement is null / {"skipped": true} for --skip-ripe builds
-    cloud = (meta.get("parsing") or {}).get("cloud_supplement") or {}
-    prefixes_fetched = cloud.get("prefixes_fetched", 0)
-    l2_fallback = cloud.get("l2_fallback", 0)
+    bgp = (meta.get("build", {}) or {}).get("bgp")
+    if not bgp:
+        warn("Built without BGP data: anycast networks are excluded by the "
+             "static list alone and no cloud space is placed.")
+    else:
+        info(f"BGP origins: RouteViews {bgp.get('collector')} {bgp.get('snapshot')}, "
+             f"{bgp.get('peers')} peers")
 
     if region_counts["CN"] < MIN_CN_CIDRS:
         fail(f"CN CIDR count too low: {region_counts['CN']} < {MIN_CN_CIDRS}")
 
     if region_counts["HK"] > MAX_HK_CIDRS:
         fail(f"HK CIDR count too high: {region_counts['HK']} > {MAX_HK_CIDRS}")
-
-    if prefixes_fetched > 0:
-        l2_ratio = l2_fallback / prefixes_fetched
-        info(f"L2 fallback ratio: {l2_ratio:.2%}")
-        if l2_ratio > MAX_L2_RATIO:
-            warn(
-                f"L2 fallback ratio {l2_ratio:.2%} exceeds healthy threshold "
-                f"{MAX_L2_RATIO:.2%}. RIPEstat geoloc (L1) may be degraded; "
-                f"cloud-ASN prefixes are falling back to holder-country "
-                f"attribution, which can over-assign overseas regions to CN. "
-                f"Inspect meta.json cloud_supplement counters."
-            )
 
 
 def resolve_all(domains):

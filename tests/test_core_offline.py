@@ -185,86 +185,6 @@ def test_enforce_supp_none_backward_compat():
            {cc: [str(n) for n in nets] for cc, nets in out_explicit.items()}
 
 
-def test_http_get_ripe_throttle():
-    """Two successive RIPE Stat calls must be at least RIPE_REQUEST_INTERVAL apart.
-
-    Patches urlopen with a fake response; measures wall-clock between calls.
-    A non-RIPE URL must not be throttled. URLs that merely contain
-    'stat.ripe.net' in their query string must NOT be classified as RIPE.
-    """
-    import time
-    import urllib.request
-
-    g = generate_ip_list
-
-    # ---- 1. Pure hostname classification (no network calls) ----
-    assert g._is_ripe_host("https://stat.ripe.net/data/x") is True
-    assert g._is_ripe_host("https://STAT.RIPE.NET/data/x") is True  # case-insensitive
-    assert g._is_ripe_host("https://api.stat.ripe.net/x") is True   # subdomain
-    assert g._is_ripe_host("https://evil.com/?ref=stat.ripe.net") is False
-    assert g._is_ripe_host("https://stat.ripe.net.evil.com/x") is False  # not a real RIPE subdomain
-    assert g._is_ripe_host("https://ftp.apnic.net/x") is False
-    assert g._is_ripe_host("not-a-url") is False
-
-    # ---- 2. Throttle timing via patched urlopen ----
-    # Reset throttle state to make the test deterministic regardless of order
-    g._RIPE_LAST_CALL = 0.0
-
-    class _FakeResp:
-        def __init__(self, body=b'{"data":{"prefixes":[]}}', content_type="application/json"):
-            self._body = body
-            self.headers = {"Content-Type": content_type}
-        def read(self):
-            return self._body
-        def __enter__(self):
-            return self
-        def __exit__(self, *a):
-            return False
-
-    def fake_urlopen(req, timeout=None):
-        return _FakeResp()
-
-    original = urllib.request.urlopen
-    urllib.request.urlopen = fake_urlopen
-    try:
-        # Two RIPE calls back-to-back: second must be delayed
-        t0 = time.monotonic()
-        g.http_get("https://stat.ripe.net/data/announced-prefixes/data.json?resource=AS1")
-        t1 = time.monotonic()
-        g.http_get("https://stat.ripe.net/data/geoloc/data.json?resource=1.0.0.0/24")
-        t2 = time.monotonic()
-
-        # First call should be roughly instant (no prior RIPE call this test run)
-        assert (t1 - t0) < 0.5, f"first RIPE call delayed unexpectedly: {t1 - t0:.2f}s"
-        # Second call should be delayed close to RIPE_REQUEST_INTERVAL
-        gap = t2 - t1
-        assert gap >= g.RIPE_REQUEST_INTERVAL - 0.05, (
-            f"second RIPE call gap {gap:.2f}s < RIPE_REQUEST_INTERVAL "
-            f"{g.RIPE_REQUEST_INTERVAL}s"
-        )
-
-        # Non-RIPE URL must NOT be throttled even when _RIPE_LAST_CALL is fresh
-        g._RIPE_LAST_CALL = time.monotonic()
-        t3 = time.monotonic()
-        g.http_get("https://ftp.apnic.net/stats/apnic/delegated-apnic-latest",
-                   strict_decode=False)
-        t4 = time.monotonic()
-        assert (t4 - t3) < 0.5, f"non-RIPE call wrongly throttled: {t4 - t3:.2f}s"
-
-        # URL whose query string contains 'stat.ripe.net' must NOT be throttled
-        g._RIPE_LAST_CALL = time.monotonic()
-        t5 = time.monotonic()
-        g.http_get("https://example.com/x?ref=stat.ripe.net")
-        t6 = time.monotonic()
-        assert (t6 - t5) < 0.5, (
-            f"spoofed URL wrongly throttled: {t6 - t5:.2f}s "
-            "(host classification must use urlparse hostname, not substring)"
-        )
-    finally:
-        urllib.request.urlopen = original
-        g._RIPE_LAST_CALL = 0.0
-
-
 def test_mmdb_validator_roundtrip_semantics():
     """MMDB validator should: pass when every region has at least one match,
     tolerate individual stale samples (warn but pass), fail when any region
@@ -682,43 +602,6 @@ def test_enforce_is_mutually_exclusive_and_lossless():
         assert c <= sets[cc]
 
 
-def _with_cache(entries):
-    g = generate_ip_list
-    g._GEOLOC_CACHE = dict(entries)
-
-
-def test_geoloc_cache_hit_keeps_original_level():
-    """v3.4 bug: a cached L2 guess came back as 'L-1' => confidence 'high'."""
-    g = generate_ip_list
-    saved = g._GEOLOC_CACHE
-    try:
-        _with_cache({"120.24.0.0/16": {
-            "cc": "CN", "level": "L2", "ts": "2099-01-01T00:00:00Z",
-            "rule_version": g._GEOLOC_CACHE_RULE_VERSION}})
-        cc, level, from_cache = g.fetch_prefix_country("120.24.0.0/16", 37963, None)
-        assert (cc, level, from_cache) == ("CN", "L2", True)
-        assert g._level_to_confidence(level) == "low"
-    finally:
-        g._GEOLOC_CACHE = saved
-
-
-def test_fresh_apnic_beats_stale_cache():
-    """v3.4 bug: cache was consulted before APNIC containment (L0)."""
-    g = generate_ip_list
-    saved = g._GEOLOC_CACHE
-    try:
-        _with_cache({"1.0.1.0/24": {
-            "cc": "SG", "level": "L1", "ts": "2099-01-01T00:00:00Z",
-            "rule_version": g._GEOLOC_CACHE_RULE_VERSION}})
-        region = {"CN": [ipaddress.ip_network("1.0.0.0/16")]}
-        assert g.fetch_prefix_country("1.0.1.0/24", 1, region) == ("CN", "L0", False)
-        # the prebuilt index gives the same answer
-        idx = g.build_region_index(region)
-        assert g.fetch_prefix_country("1.0.1.0/24", 1, idx) == ("CN", "L0", False)
-    finally:
-        g._GEOLOC_CACHE = saved
-
-
 def test_apnic_block_not_mislabelled_as_bgp():
     """v3.4 bug: 47.96.0.0/11 (APNIC) was labelled source=bgp because a BGP
     prefix inside it had been recorded in provenance, even though enforce
@@ -926,8 +809,8 @@ def test_google_china_asn_is_excluded():
     (DomainNova placed googletagmanager.com and googleoptimize.com in CN)."""
     assert 24424 in generate_ip_list.EXCLUDED_ASNS
     assert generate_ip_list.ASN_LABELS[24424].startswith("Google")
-    # also excluded without RIPE Stat (static fallback)
-    excluded, _ = generate_ip_list.build_excluded_networks(skip_ripe=True)
+    # also excluded without a BGP table (static fallback)
+    excluded, _ = generate_ip_list.build_excluded_networks(None)
     edge = ipaddress.ip_address("203.208.40.66")
     assert any(edge in n for n in excluded)
     kept = generate_ip_list.subtract_excluded_from_network(

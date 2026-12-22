@@ -1,8 +1,12 @@
 # IPNova runtime dependencies
 #
-# generate_ip_list.py itself is standard-library only (Python 3.10+).
-# These packages are needed by scripts/build_formats.py for the MMDB outputs.
+# generate_ip_list.py needs pybgpkit (MIT) to read the RouteViews snapshot;
+# with --bgp-table or --skip-bgp it is standard-library only (Python 3.10+).
+# The MMDB packages are needed by scripts/build_formats.py.
 # Install: pip install -r requirements.txt
+
+# BGP origins from RouteViews (bgp.py)
+pybgpkit>=0.11.0
 
 # MMDB generation
 mmdb-writer>=0.2.6

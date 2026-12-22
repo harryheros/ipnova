@@ -44,7 +44,8 @@ DATABASE_DESCRIPTION = {
     "en": (
         "IPNova Asia-Pacific IPv4 database — "
         "routing-aware CIDR intelligence for CN/HK/TW/MO/JP/KR/SG. "
-        "Source: APNIC delegated + BGP multi-source fusion. "
+        "Source: APNIC delegated + BGP origins; uses data provided by "
+        "RouteViews (https://www.routeviews.org/), CC BY 4.0. "
         "Independent dataset in MaxMind DB format; not affiliated with or "
         "endorsed by MaxMind, Inc. and contains no MaxMind data. "
         "https://github.com/harryheros/ipnova"

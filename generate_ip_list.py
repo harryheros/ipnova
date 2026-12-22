@@ -3,7 +3,7 @@
 Project : ipnova
 Repo    : https://github.com/harryheros/ipnova
 Desc    : High-quality IPv4 CIDR list generator for Asia-Pacific regions (CN / HK / TW / MO / JP / KR / SG)
-Source  : APNIC RIR delegation data + BGP multi-source fusion (upstream, not derived)
+Source  : APNIC delegation data + BGP origins from RouteViews (route-views2)
 """
 
 import urllib.request
@@ -31,13 +31,13 @@ if _SCRIPT_DIR not in sys.path:
 # ================================================================
 # Version
 # ================================================================
-__version__ = "4.3.0"
+__version__ = "4.4.0"
 
 # Data-layer schema version (data.json / meta.json / regions.json).
-SCHEMA_VERSION = "3.4"
+SCHEMA_VERSION = "3.5"
 
 # HTTP User-Agent — single source: __version__ above, plus repo URL so
-# upstream operators (RIPE Stat, APNIC) can contact the maintainer if
+# upstream operators (APNIC, RouteViews) can contact the maintainer if
 # our traffic ever misbehaves. Derived once at module load to avoid the
 # previous bug where the UA string was hardcoded to "ipnova-bot/3.2"
 # and silently drifted from __version__.
@@ -123,7 +123,7 @@ ANYCAST_BLACKLIST = [
     "9.9.9.0/24",       # Quad9
     "208.67.222.0/24",  # OpenDNS
     "208.67.220.0/24",  # OpenDNS
-    "203.208.32.0/19",  # Google China edge (AS24424), kept out even when RIPE Stat fails
+    "203.208.32.0/19",  # Google China edge (AS24424), kept out even without BGP data
 ]
 
 # ================================================================
@@ -132,6 +132,7 @@ ANYCAST_BLACKLIST = [
 # Single source of truth lives in regions.py. Re-exported here so existing
 # `from generate_ip_list import TARGET_REGIONS` consumers keep working.
 from regions import TARGET_REGIONS  # noqa: E402  (intentional position)
+import bgp  # noqa: E402  (RouteViews BGP origins; same reason)
 
 # ================================================================
 # Sanity thresholds: minimum expected CIDR counts per region
@@ -142,111 +143,20 @@ SANITY_THRESHOLDS = {
     "HK": 1000,
     "TW": 300,
     "MO": 10,
-    "JP": 2500,  # was 3000; actual ~3183 but 6% margin was too tight for RIPE Stat flakiness
+    "JP": 2500,  # actual ~3200; 3000 left too little margin
     "KR": 800,
     "SG": 300,
 }
 
 APNIC_URL = "https://ftp.apnic.net/stats/apnic/delegated-apnic-latest"
-RIPE_STAT_URL = "https://stat.ripe.net/data/announced-prefixes/data.json"
-
-# Retry / rate-limit constants
+# Retry constants
 MAX_RETRIES = 3
 RETRY_BACKOFF_BASE = 2   # seconds, exponential: 2, 4, 8
-RIPE_REQUEST_INTERVAL = 1.5  # seconds between RIPE Stat requests
-
-# Per-host throttling: RIPE Stat has no documented per-IP rate limit but
-# burst traffic risks 429/503. http_get enforces RIPE_REQUEST_INTERVAL
-# between any two RIPE requests automatically, regardless of caller, so
-# callers don't need to remember to sleep.
-_RIPE_HOSTS = ("stat.ripe.net",)
-_RIPE_LAST_CALL = 0.0  # monotonic timestamp of last RIPE request
-
-# ── RIPE Stat circuit breaker ───────────────────────────────────────────────
-# The existing throttle above limits *rate* (one request per interval) but not
-# *total duration / total volume*. During a wide RIPE Stat outage, every one of
-# hundreds of ASN/prefix queries fails and retries, and the throttle politely
-# spaces them out — producing a 50+ minute run that hammers RIPE Stat the whole
-# time. That sustained-volume pattern is what trips GitHub's abuse detection.
-#
-# The breaker adds the missing "stop" gate: once RIPE Stat has failed too many
-# times in a row, OR the cumulative RIPE phase has run too long, all further
-# RIPE requests fail fast (no network call, no retry, no sleep). The build then
-# degrades gracefully (uses cache / proceeds APNIC-only) instead of grinding on.
-# It only governs RIPE hosts; APNIC and other one-shot downloads are untouched.
-RIPE_BREAKER_MAX_CONSECUTIVE_FAILURES = 15   # trip after this many in a row
-# Hard wall-clock cap on the RIPE phase. v3.4 used 600s, but a cold-cache
-# cloud-supplement run alone measured ~560s (meta.json 2026-07-01), leaving
-# almost no headroom: the breaker would trip part-way through and silently
-# drop the remaining cloud prefixes. Overridable via --ripe-budget.
-RIPE_BREAKER_MAX_PHASE_SECONDS = 900
-
-_RIPE_BREAKER_TRIPPED = False
-_RIPE_CONSECUTIVE_FAILURES = 0
-_RIPE_PHASE_START = 0.0  # monotonic; set on first RIPE request
-
-
-class RipeBreakerOpen(Exception):
-    """Raised when the RIPE Stat circuit breaker is open (fail fast, no network)."""
-
-
-def _ripe_breaker_check():
-    """Return True (and trip) if the breaker should be open for RIPE requests.
-
-    Trips on either condition:
-      - too many consecutive RIPE failures, or
-      - the RIPE phase has exceeded its wall-clock cap.
-    Once tripped it stays tripped for the rest of the run.
-    """
-    global _RIPE_BREAKER_TRIPPED
-    if _RIPE_BREAKER_TRIPPED:
-        return True
-    if _RIPE_CONSECUTIVE_FAILURES >= RIPE_BREAKER_MAX_CONSECUTIVE_FAILURES:
-        _RIPE_BREAKER_TRIPPED = True
-        log.error(
-            "RIPE Stat circuit breaker TRIPPED: %d consecutive failures. "
-            "Failing all further RIPE requests fast; build will degrade "
-            "gracefully (cache / APNIC-only) instead of hammering RIPE.",
-            _RIPE_CONSECUTIVE_FAILURES,
-        )
-        return True
-    if _RIPE_PHASE_START and (
-        time.monotonic() - _RIPE_PHASE_START > RIPE_BREAKER_MAX_PHASE_SECONDS
-    ):
-        _RIPE_BREAKER_TRIPPED = True
-        log.error(
-            "RIPE Stat circuit breaker TRIPPED: RIPE phase exceeded %ds cap. "
-            "Failing all further RIPE requests fast.",
-            RIPE_BREAKER_MAX_PHASE_SECONDS,
-        )
-        return True
-    return False
 
 
 # ================================================================
 # HTTP helpers with retry
 # ================================================================
-def _is_ripe_host(url):
-    """Return True iff the URL's hostname is a RIPE Stat host.
-
-    Uses urlparse rather than substring matching so that pathological URLs
-    (e.g. https://evil.com/?ref=stat.ripe.net) cannot bypass intent or
-    falsely trigger throttling. Supports exact match and subdomain match
-    against any entry in _RIPE_HOSTS.
-    """
-    try:
-        host = urllib.parse.urlparse(url).hostname
-    except (ValueError, AttributeError):
-        return False
-    if not host:
-        return False
-    host = host.lower()
-    for ripe in _RIPE_HOSTS:
-        if host == ripe or host.endswith("." + ripe):
-            return True
-    return False
-
-
 def _retry_after_seconds(err, cap=60):
     """Return a bounded Retry-After delay (seconds) from a 429/503 error."""
     if not isinstance(err, urllib.error.HTTPError) or err.code not in (429, 503):
@@ -269,45 +179,21 @@ def http_get(url, timeout=30, retries=MAX_RETRIES, ua=None,
         ua: Optional User-Agent override; defaults to USER_AGENT (module
             constant derived from __version__).
         strict_decode: If True, raise on non-UTF-8 bytes (use for APNIC).
-                       If False, use errors='replace' (use for RIPE/error pages).
+                       If False, use errors='replace'.
         return_content_type: If True, return (body, content_type) tuple.
 
     Returns response body as str, or raises on total failure.
-
-    RIPE Stat throttling: any URL whose hostname matches a RIPE Stat host
-    is automatically throttled to at most one request per
-    RIPE_REQUEST_INTERVAL seconds, regardless of which caller initiated it.
     """
-    global _RIPE_LAST_CALL
-    global _RIPE_CONSECUTIVE_FAILURES, _RIPE_PHASE_START
     headers = {"User-Agent": ua or USER_AGENT}
     decode_errors = "strict" if strict_decode else "replace"
     last_err = None
-    is_ripe = _is_ripe_host(url)
-
-    # Circuit breaker: once tripped, RIPE requests fail fast with no network
-    # call, no retry, no sleep — this is the gate that stops a wide RIPE outage
-    # from turning into a 50-minute hammering run. Non-RIPE URLs are unaffected.
-    if is_ripe:
-        if _RIPE_PHASE_START == 0.0:
-            _RIPE_PHASE_START = time.monotonic()
-        if _ripe_breaker_check():
-            raise RipeBreakerOpen(f"RIPE breaker open; skipped {url[:80]}")
 
     for attempt in range(1, retries + 1):
         try:
-            if is_ripe:
-                gap = RIPE_REQUEST_INTERVAL - (time.monotonic() - _RIPE_LAST_CALL)
-                if gap > 0:
-                    time.sleep(gap)
-                _RIPE_LAST_CALL = time.monotonic()
-
             req = urllib.request.Request(url, headers=headers)
             with urllib.request.urlopen(req, timeout=timeout) as resp:
                 raw = resp.read()
                 body = raw.decode("utf-8", errors=decode_errors)
-                if is_ripe:
-                    _RIPE_CONSECUTIVE_FAILURES = 0  # success resets the streak
                 if return_content_type:
                     content_type = resp.headers.get("Content-Type", "")
                     return body, content_type
@@ -333,11 +219,6 @@ def http_get(url, timeout=30, retries=MAX_RETRIES, ua=None,
                 log.error("HTTP failed after %d attempts for %s: %s",
                           retries, url[:80], e)
 
-    # All retries exhausted. If this was a RIPE request, count it toward the
-    # breaker so a sustained outage trips the gate and later calls fail fast.
-    if is_ripe:
-        _RIPE_CONSECUTIVE_FAILURES += 1
-        _ripe_breaker_check()
     raise last_err
 
 
@@ -380,118 +261,86 @@ def download_apnic_data():
     return data
 
 
-def fetch_asn_prefixes(asn):
-    """
-    Fetch announced IPv4 prefixes for a single ASN from RIPE Stat.
-    Returns list of IPv4Network objects.
-    """
-    url = f"{RIPE_STAT_URL}?resource=AS{asn}"
-    body, content_type = http_get(url, timeout=20, return_content_type=True)
+def apnic_asn_countries(raw_data):
+    """{asn: country} from the ASN records of APNIC's delegation file."""
+    ranges = []
+    for line in raw_data.splitlines():
+        f = line.strip().split("|")
+        if len(f) >= 7 and f[2] == "asn" and f[1] not in ("*", ""):
+            try:
+                ranges.append((int(f[3]), int(f[4]), f[1].upper()))
+            except ValueError:
+                continue
 
-    # Validate content type (RIPE sometimes returns HTML error pages)
-    if "json" not in content_type.lower():
-        preview = body[:200].replace("\n", " ").strip()
-        raise RuntimeError(
-            f"Unexpected RIPE content type for AS{asn}: {content_type!r}; "
-            f"body preview={preview!r}"
-        )
-
-    # Parse JSON with clear error reporting
-    try:
-        payload = json.loads(body.strip())
-    except json.JSONDecodeError as e:
-        preview = body[:200].replace("\n", " ").strip()
-        raise RuntimeError(
-            f"RIPE API returned non-JSON for AS{asn}: {e}; "
-            f"body preview={preview!r}"
-        ) from e
-
-    # Structural validation
-    if not isinstance(payload, dict):
-        raise RuntimeError(f"Malformed RIPE response for AS{asn}: root is not object")
-
-    data = payload.get("data")
-    if not isinstance(data, dict):
-        raise RuntimeError(f"Malformed RIPE response for AS{asn}: missing data object")
-
-    prefixes = data.get("prefixes", [])
-    if not isinstance(prefixes, list):
-        raise RuntimeError(f"Malformed RIPE response for AS{asn}: prefixes is not list")
-
-    # Extract IPv4 networks
-    networks = []
-    for p in prefixes:
-        if not isinstance(p, dict):
-            continue
-        raw = p.get("prefix", "")
-        try:
-            net = ipaddress.ip_network(raw, strict=False)
-            if net.version == 4:
-                networks.append(net)
-        except ValueError:
-            continue
-
-    return networks
+    def country(asn):
+        for start, count, cc in ranges:
+            if start <= asn < start + count:
+                return cc
+        return None
+    return country
 
 
-def build_excluded_networks(skip_ripe=False):
+def load_bgp_table(path=None):
+    """The BGP origins of the ASNs IPNova needs: from a table file written
+    earlier (--bgp-table), or read from the newest RouteViews snapshot,
+    falling back to the one before when the newest cannot be read."""
+    asns = set(EXCLUDED_ASNS) | set(CN_CLOUD_ASNS)
+    if path:
+        table = bgp.Table.read_tsv(path)
+    else:
+        urls = bgp.latest_ribs(http_get)
+        if not urls:
+            raise RuntimeError("No RouteViews snapshot found in the archive")
+        table, errors = None, []
+        for url in urls[:2]:
+            log.info("Reading RouteViews snapshot %s", url)
+            try:
+                table = bgp.Table.read_rib(url, asns)
+                break
+            except Exception as e:  # cut-off download, damaged file
+                errors.append(f"{url.rsplit('/', 1)[-1]}: {e}")
+                log.warning("RouteViews snapshot unreadable: %s", errors[-1])
+        if table is None:
+            raise RuntimeError("RouteViews snapshots unreadable: " + "; ".join(errors))
+    table.check()
+    log.info("RouteViews %s: %d peers, %s IPv4 routes", table.snapshot,
+             table.peers, f"{table.routes:,}")
+    return table
+
+
+def build_excluded_networks(table):
     """
     Build the full exclusion set:
-    1. Dynamic: fetch announced prefixes per blacklisted ASN (RIPE Stat)
-    2. Static:  merge ANYCAST_BLACKLIST as fallback
+    1. Dynamic: every prefix the anycast ASNs originate in the RouteViews
+       snapshot (any peer is enough to exclude)
+    2. Static:  ANYCAST_BLACKLIST, always applied
 
-    Returns (excluded_networks, report) where report tracks successes/failures.
+    `table` is a bgp.Table, or None for the static list alone.
+    Returns (excluded_networks, report).
     """
     excluded = []
     report = {
         "succeeded": [],
         "failed": [],
         "total_prefixes": 0,
-        "mode": "static_only" if skip_ripe else "dynamic+static",
+        "mode": "static_only" if table is None else "routeviews+static",
     }
 
-    if skip_ripe:
-        log.info("Skipping RIPE Stat queries (--skip-ripe)")
-    else:
-        log.info("Fetching prefixes for %d blacklisted ASNs...", len(EXCLUDED_ASNS))
-        sorted_asns = sorted(EXCLUDED_ASNS)
-
-        for asn in sorted_asns:
-            label = ASN_LABELS.get(asn, "Unknown")
-            try:
-                nets = fetch_asn_prefixes(asn)
-                excluded.extend(nets)
-                report["succeeded"].append(asn)
-                report["total_prefixes"] += len(nets)
-                log.info("  AS%-6d %-12s %d IPv4 prefixes", asn, label, len(nets))
-            except Exception as e:
-                report["failed"].append(asn)
-                log.warning("  AS%-6d %-12s FAILED: %s", asn, label, e)
-
-            # Note: per-host throttling is now enforced inside http_get for
-            # any RIPE Stat URL, so this loop no longer needs an explicit
-            # time.sleep(). Kept the iteration order stable for log clarity.
-
-    # Evaluate failure rate
-    total_asns = len(EXCLUDED_ASNS)
-    failed_count = len(report["failed"])
-
-    if not skip_ripe and failed_count > 0:
-        fail_pct = failed_count / total_asns * 100
-        if fail_pct > 50:
+    if table is not None:
+        for asn in sorted(EXCLUDED_ASNS):
+            nets = table.prefixes(asn)
+            excluded.extend(nets)
+            (report["succeeded"] if nets else report["failed"]).append(asn)
+            report["total_prefixes"] += len(nets)
+            log.info("  AS%-6d %-12s %d IPv4 prefixes", asn,
+                     ASN_LABELS.get(asn, "Unknown"), len(nets))
+        # An anycast network that originates nothing in a full snapshot is
+        # a sign the table is wrong, not that the network left.
+        if len(report["failed"]) > len(EXCLUDED_ASNS) // 2:
             raise RuntimeError(
-                f"RIPE Stat query failure rate too high: {failed_count}/{total_asns} "
-                f"({fail_pct:.0f}%). Exclusion list unreliable. Aborting."
-            )
-        log.warning("RIPE Stat: %d/%d ASN queries failed (%.0f%%). "
-                    "Static blacklist will partially compensate.",
-                    failed_count, total_asns, fail_pct)
+                f"{len(report['failed'])}/{len(EXCLUDED_ASNS)} anycast ASNs "
+                "originate nothing in the RouteViews snapshot. Aborting.")
 
-    # Sort for stable output (ensures consistent meta.json diffs)
-    report["succeeded"] = sorted(report["succeeded"])
-    report["failed"] = sorted(report["failed"])
-
-    # Static blacklist (always applied)
     static_count = 0
     for cidr in ANYCAST_BLACKLIST:
         try:
@@ -502,7 +351,6 @@ def build_excluded_networks(skip_ripe=False):
 
     log.info("Exclusion set ready: %d dynamic + %d static = %d total networks",
              report["total_prefixes"], static_count, len(excluded))
-
     return excluded, report
 
 
@@ -663,28 +511,24 @@ FORBIDDEN_ASNS = {
 }
 
 # ============================================================
-# Cloud space is listed where it is operated. The cloud companies register
-# large blocks in one region (almost all in SG) and run data centres all over
-# the world from them: Tencent's 43.128.0.0/13 (SG) serves JP, DE, US and
-# more, Alibaba's 149.129.0.0/16 (SG) India, and parts of Alibaba's
-# 8.128.0.0/10 (SG) mainland China. relocate_cloud_space() checks where each
-# prefix the cloud ASNs announce is located.
-# Space registered in CN never moves: CN.txt is the core list, and the
-# misplaced blocks are the cloud companies' overseas registrations.
+# Cloud space registered in Singapore and run in mainland China. The cloud
+# companies register large blocks in SG and operate them all over the world;
+# parts of Alibaba's 8.128.0.0/10 (SG) run in mainland China. Where a block
+# runs is not looked up: a block registered in SG that one of the mainland
+# cloud ASNs originates, and no other AS does, is listed in CN. Every other
+# block stays where it is registered, so international cloud space (Alibaba
+# US, Alibaba Cloud Singapore, Tencent Cloud International, Huawei Clouds
+# International) stays in SG.
+# Their holder country says nothing about where a block runs: AS45102 and
+# AS132203 are registered in CN and run space abroad. So the mainland ASNs
+# are listed here, and each must also be registered in CN in APNIC's file.
 # ============================================================
-RELOCATION_ASNS = tuple(CN_CLOUD_ASNS)
-RELOCATION_KEEP_REGIONS = ("CN",)
-# Located blocks smaller than /24 vote for their /24, which goes to the
-# country holding at least this share (percent) of it; the lists are never
-# cut finer than /24.
-RELOCATION_MIN_SHARE = 50.0
-# Their holder country (CN) says nothing about where a prefix runs, so the
-# ASN-country guess (L2) is never used for them: Alibaba's Hong Kong
-# 47.56.0.0/15 sat in CN.txt on that guess.
+MAINLAND_CLOUD_ASNS = frozenset({37963, 45090, 38365, 58593})
 INTERNATIONAL_CLOUD_ASNS = frozenset({45102, 134963, 132203, 136907})
-RIPE_GEO_BY_ASN_URL = (
-    "https://stat.ripe.net/data/maxmind-geo-lite-announced-by-as/data.json"
-)
+RELOCATION_FROM = ("SG",)
+RELOCATION_TO = "CN"
+# A route carried by fewer RouteViews peers than this moves nothing.
+CLOUD_MIN_PEERS = 2
 
 # Module-load sanity check
 _overlap = set(CN_CLOUD_ASNS.keys()) & set(FORBIDDEN_ASNS.keys())
@@ -693,109 +537,6 @@ if _overlap:
         f"Forbidden ASN(s) found in CN_CLOUD_ASNS: {_overlap}. "
         f"Operator backbone ASNs must never be used as cloud sources."
     )
-
-
-_ASN_COUNTRY_CACHE = {}
-
-def fetch_asn_country(asn):
-    """Return ISO country code for ASN holder, cached. None on failure."""
-    if asn in _ASN_COUNTRY_CACHE:
-        return _ASN_COUNTRY_CACHE[asn]
-
-    cc = None
-
-    try:
-        url = f"https://stat.ripe.net/data/as-overview/data.json?resource=AS{asn}"
-        body, _ct = http_get(url, timeout=8, retries=2, return_content_type=True)
-        payload = json.loads(body.strip())
-
-        holder_cc = (payload.get("data", {}) or {}).get("holder", "")
-        if isinstance(holder_cc, str) and " - " in holder_cc:
-            tail = holder_cc.rsplit(" - ", 1)[-1].strip()
-            if len(tail) == 2 and tail.isalpha():
-                cc = tail.upper()
-
-        if not cc:
-            url2 = f"https://stat.ripe.net/data/rir-stats-country/data.json?resource=AS{asn}"
-            body2, _ = http_get(url2, timeout=8, retries=2, return_content_type=True)
-            p2 = json.loads(body2.strip())
-            located = (p2.get("data", {}) or {}).get("located_resources") or []
-            if located:
-                cc = (located[0].get("location") or "").upper() or None
-
-    except Exception:
-        cc = None
-
-    _ASN_COUNTRY_CACHE[asn] = cc
-    return cc
-
-
-_GEOLOC_CACHE_PATH = os.path.join("output", ".geoloc_cache.json")
-# 10 days. v3.4 used exactly 168h (7 days) with a weekly cron, so entries
-# written during last Monday's run were typically a few minutes *past* the
-# TTL by the next Monday's run and got discarded (meta.json showed 1 cache
-# hit out of 1,866 prefixes). The TTL must comfortably exceed the cron period.
-_GEOLOC_CACHE_TTL_HOURS = 240
-_GEOLOC_CACHE_RULE_VERSION = "2026-04-13-l1-located-resources-pct-vote"
-_GEOLOC_CACHE = None  # lazy-loaded dict {prefix: {"cc": str, "level": str, "ts": iso}}
-
-
-def _utc_now_iso():
-    return datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z")
-
-
-def _load_geoloc_cache():
-    global _GEOLOC_CACHE
-    if _GEOLOC_CACHE is not None:
-        return _GEOLOC_CACHE
-    _GEOLOC_CACHE = {}
-    if not os.path.exists(_GEOLOC_CACHE_PATH):
-        return _GEOLOC_CACHE
-    try:
-        with open(_GEOLOC_CACHE_PATH, "r", encoding="utf-8") as f:
-            payload = json.load(f)
-        entries = payload.get("entries") or {}
-        cutoff = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=_GEOLOC_CACHE_TTL_HOURS)
-        for prefix, rec in entries.items():
-            try:
-                if rec.get("rule_version") != _GEOLOC_CACHE_RULE_VERSION:
-                    continue
-                ts = datetime.datetime.fromisoformat(rec["ts"].replace("Z", "+00:00"))
-                if ts >= cutoff:
-                    _GEOLOC_CACHE[prefix] = rec
-            except Exception:
-                pass
-        log.info("[cloud-supp] loaded %d valid geoloc cache entries", len(_GEOLOC_CACHE))
-    except Exception as e:
-        log.warning("[cloud-supp] geoloc cache load failed: %s", e)
-    return _GEOLOC_CACHE
-
-
-def set_geoloc_cache_path(output_dir):
-    """Bind persistent geolocation cache to the selected output directory."""
-    global _GEOLOC_CACHE_PATH
-    _GEOLOC_CACHE_PATH = os.path.join(output_dir, ".geoloc_cache.json")
-
-
-def _save_geoloc_cache():
-    if _GEOLOC_CACHE is None:
-        return
-    try:
-        os.makedirs(os.path.dirname(_GEOLOC_CACHE_PATH) or ".", exist_ok=True)
-        payload = {
-            "version": 2,
-            "rule_version": _GEOLOC_CACHE_RULE_VERSION,
-            "ttl_hours": _GEOLOC_CACHE_TTL_HOURS,
-            "generated_at": _utc_now_iso(),
-            "entries": _GEOLOC_CACHE,
-        }
-        _atomic_write_text(
-            _GEOLOC_CACHE_PATH,
-            json.dumps(payload, indent=2, ensure_ascii=False) + "\n",
-        )
-        log.info("[cloud-supp] saved %d geoloc cache entries", len(_GEOLOC_CACHE))
-    except Exception as e:
-        log.warning("[cloud-supp] geoloc cache save failed: %s", e)
 
 
 def build_region_index(region_data):
@@ -812,189 +553,6 @@ def _region_index(region_data):
     if all(isinstance(v, SortedNetworks) for v in region_data.values()):
         return region_data
     return build_region_index(region_data)
-
-
-def _cache_put(cache, prefix, cc, level, **extra):
-    cache[prefix] = {
-        "cc": cc,
-        "level": level,
-        "ts": _utc_now_iso(),
-        "rule_version": _GEOLOC_CACHE_RULE_VERSION,
-        **extra,
-    }
-
-
-def _country_shares(locations):
-    """Sum RIPEstat `covered_percentage` by country code."""
-    shares = {}
-    for loc in locations or []:
-        if not isinstance(loc, dict):
-            continue
-        c = (loc.get("country") or "").upper().strip()
-        if len(c) != 2:
-            continue
-        pct = loc.get("covered_percentage")
-        try:
-            pct = float(pct) if pct is not None else 0.0
-        except (TypeError, ValueError):
-            pct = 0.0
-        shares[c] = shares.get(c, 0.0) + pct
-    return shares
-
-
-def _resource_parts(resource, locations):
-    """Located parts of one RIPEstat located resource: [(IPv4Network, cc)].
-
-    Each location lists its geolocated blocks (`resources`), cut here to the
-    resource. Blocks of /24 or larger are used as they are; smaller ones vote
-    for their /24 (or for the resource, if that is smaller), which goes to
-    the country holding at least RELOCATION_MIN_SHARE % of it.
-
-    `covered_percentage` is not used: in an ASN query it is relative to the
-    whole ASN, not to the resource (a fully located /22 of AS134963 shows
-    1.44).
-    """
-    parts = []
-    votes = defaultdict(lambda: defaultdict(int))
-    unit_len = max(24, resource.prefixlen)
-    for loc in locations or []:
-        if not isinstance(loc, dict):
-            continue
-        cc = (loc.get("country") or "").upper().strip()
-        if len(cc) != 2:
-            continue
-        for r in loc.get("resources") or []:
-            try:
-                b = ipaddress.ip_network(str(r), strict=False)
-            except ValueError:
-                continue
-            if b.version != resource.version or not b.overlaps(resource):
-                continue
-            part = resource if resource.subnet_of(b) else b
-            if part.prefixlen <= 24:
-                parts.append((part, cc))
-            else:
-                votes[part.supernet(new_prefix=unit_len)][cc] += part.num_addresses
-    for unit, by_cc in votes.items():
-        cc, n = max(by_cc.items(), key=lambda kv: (kv[1], kv[0]))
-        if 100.0 * n / unit.num_addresses >= RELOCATION_MIN_SHARE:
-            parts.append((unit, cc))
-    return parts
-
-
-class CloudGeo:
-    """Where the cloud ASNs' address space is located, from one RIPEstat
-    answer per ASN: `parts` is [(IPv4Network, cc, asn)], `asns` per-ASN
-    status for meta.json."""
-
-    def __init__(self, parts=(), asns=None):
-        self.parts = list(parts)
-        self.asns = dict(asns or {})
-        by_cc = defaultdict(list)
-        for net, cc, _asn in self.parts:
-            by_cc[cc].append(net)
-        self._idx = {cc: SortedNetworks(nets) for cc, nets in by_cc.items()}
-
-    def shares(self, net):
-        """{cc: percent of `net` located there}; empty when nothing is known."""
-        out = {}
-        for cc, idx in self._idx.items():
-            n = sum((b if b.subnet_of(net) else net).num_addresses
-                    for b in idx.overlapping(net))
-            if n:
-                out[cc] = 100.0 * n / net.num_addresses
-        return out
-
-
-def _dominant(shares):
-    """(country, share) with the largest share, or (None, 0.0).
-
-    Deterministic tie-break: highest share, then country code.
-    """
-    if not shares:
-        return None, 0.0
-    return max(shares.items(), key=lambda kv: (kv[1], kv[0]))
-
-
-def fetch_prefix_country(prefix, asn, region_data=None):
-    """
-    Multi-level lookup for a prefix's country code.
-
-    L0: in-memory APNIC region containment (no HTTP, authoritative for
-        this build). Checked FIRST so a fresh APNIC delegation always
-        beats a cached answer from a previous week. Not cached.
-    L-1 (cache): persistent geoloc cache of earlier L1/L2 answers.
-    L1: RIPEstat geoloc (majority of covered_percentage).
-    L2: ASN holder country (weak signal).
-    L3: None.
-
-    `region_data` may be dict[cc, list[network]] or the prebuilt index
-    from build_region_index() (much faster for repeated calls).
-
-    Returns (cc_or_None, level_str, from_cache).
-
-    `level_str` is always the level of the *original* evidence (L0/L1/L2/L3).
-    v3.4 returned the pseudo-level "L-1" for cache hits, which mapped to
-    confidence "high" — so a weak L2 guess got silently promoted to "high"
-    confidence on every run after the first. The cache hit is now reported
-    separately via `from_cache`.
-    """
-    index = _region_index(region_data)
-    if index:
-        try:
-            target = ipaddress.ip_network(prefix, strict=False)
-            if target.version == 4:
-                for rcc, idx in index.items():
-                    if idx.containing(target) is not None:
-                        return rcc, "L0", False
-        except ValueError:
-            pass
-
-    cache = _load_geoloc_cache()
-    rec = cache.get(prefix)
-    # Only network-derived answers are served from cache. Legacy "L0" entries
-    # (written by v3.4) depend on that week's APNIC data, so they are ignored
-    # and re-derived instead of being trusted blindly.
-    if rec and rec.get("cc") and rec.get("level") in ("L1", "L2") and not (
-            rec["level"] == "L2" and asn in INTERNATIONAL_CLOUD_ASNS):
-        return rec["cc"], rec["level"], True
-
-    try:
-        url = f"https://stat.ripe.net/data/geoloc/data.json?resource={prefix}"
-        body, _ = http_get(url, timeout=10, retries=1, return_content_type=True)
-        payload = json.loads(body.strip())
-        data = payload.get("data") or {}
-        # Current RIPE Stat API (v0.9.7+) wraps locations under located_resources.
-        # Several located_resources may be returned (one per more-specific);
-        # aggregate across all of them rather than only the first.
-        located = data.get("located_resources") or []
-        locs = []
-        if located:
-            for res in located:
-                if isinstance(res, dict):
-                    locs.extend(res.get("locations") or [])
-        else:
-            # Backward compat for older/simpler response shape
-            locs = data.get("locations") or []
-        if locs:
-            # Aggregate covered_percentage by country, pick the dominant one.
-            # This avoids being misled by the first element which may be noise
-            # (e.g. 0% coverage in an unrelated country).
-            cc, _share = _dominant(_country_shares(locs))
-            if cc:
-                _cache_put(cache, prefix, cc, "L1")
-                return cc, "L1", False
-    except Exception as e:
-        log.debug("[cloud-supp] geoloc lookup failed for %s: %s", prefix, e)
-
-    if asn in INTERNATIONAL_CLOUD_ASNS:
-        return None, "L3", False
-    cc = fetch_asn_country(asn)
-    if cc in TARGET_REGIONS:
-        _cache_put(cache, prefix, cc, "L2")
-        return cc, "L2", False
-
-    return None, "L3", False
 
 
 def subtract_region_conflicts(network, cc, region_data):
@@ -1021,287 +579,146 @@ def subtract_region_conflicts(network, cc, region_data):
     return subtract_excluded_from_network(network, SortedNetworks(conflicts))
 
 
-def fetch_asn_geoloc(asn):
-    """Located parts of all IPv4 space that `asn` announces: [(net, cc)].
-
-    One RIPEstat call (maxmind-geo-lite-announced-by-as) instead of one
-    geoloc call per prefix. The answer merges adjacent announced prefixes
-    into one entry (43.156.0.0/15 for Tencent's Singapore, Frankfurt and
-    São Paulo data centres), so the located blocks inside each entry are
-    used, never a vote over the whole entry. Raises on any failure.
-    """
-    url = f"{RIPE_GEO_BY_ASN_URL}?resource=AS{asn}"
-    # One attempt: a slow answer for one ASN must not eat the RIPE budget
-    # the cloud supplement needs; the cache covers a failed week.
-    body, content_type = http_get(url, timeout=90, retries=1,
-                                  return_content_type=True)
-    if "json" not in (content_type or "").lower():
-        raise RuntimeError(
-            f"unexpected content type for AS{asn} geolocation: {content_type!r}")
-    payload = json.loads(body.strip())
-    data = payload.get("data") if isinstance(payload, dict) else None
-    located = data.get("located_resources") if isinstance(data, dict) else None
-    if not isinstance(located, list):
-        raise RuntimeError(f"malformed RIPEstat geolocation for AS{asn}")
-    out = []
-    for res in located:
-        if not isinstance(res, dict):
-            continue
-        try:
-            net = ipaddress.ip_network(str(res.get("resource", "")), strict=False)
-        except ValueError:
-            continue
-        if net.version == 4:
-            out.extend(_resource_parts(net, res.get("locations")))
-    return out
-
-
-def _asn_parts_from_cache(asn):
-    """[(net, cc)] located for `asn` by earlier runs."""
-    out = []
-    for prefix, rec in _load_geoloc_cache().items():
-        if rec.get("asn") == asn and rec.get("part") and rec.get("cc"):
-            try:
-                out.append((ipaddress.ip_network(prefix, strict=False), rec["cc"]))
-            except ValueError:
-                continue
-    return out
-
-
-def fetch_cloud_geoloc():
-    """CloudGeo for every cloud ASN. When RIPEstat fails for an ASN, the
-    parts cached by earlier runs stand in; with none, nothing is known."""
-    cache = _load_geoloc_cache()
-    parts, asns = [], {}
-    for asn in RELOCATION_ASNS:
-        st = {"name": CN_CLOUD_ASNS.get(asn, ""), "source": "ripestat"}
-        try:
-            got = fetch_asn_geoloc(asn)
-            if not got:
-                raise RuntimeError("no located IPv4 space in the answer")
-            for net, cc in got:
-                _cache_put(cache, str(net), cc, "L1", asn=asn, part=True)
-        except Exception as e:
-            got = _asn_parts_from_cache(asn)
-            st["source"] = "cache" if got else "none"
-            log.warning("[relocate] AS%s geolocation unavailable (%s); %s",
-                        asn, e, f"using {len(got)} cached parts"
-                        if got else "its space stays where it is registered")
-        st["parts"] = len(got)
-        parts.extend((net, cc, asn) for net, cc in got)
-        asns[str(asn)] = st
-    _save_geoloc_cache()
-    return CloudGeo(parts, asns)
-
-
 def _addresses(nets):
     return sum(n.num_addresses for n in ipaddress.collapse_addresses(nets))
 
 
-def relocate_cloud_space(region_data, geo=None):
-    """Take cloud space out of the region it is registered in when it is
-    operated somewhere else.
+def mainland_routes(table, asn_country):
+    """The routes that place cloud space in mainland China: prefixes a
+    mainland cloud ASN originates, carried by CLOUD_MIN_PEERS peers, that no
+    other cloud ASN originates. Returns ([(network, asn)], stats)."""
+    routes, asns, not_cn = [], {}, []
+    for asn in sorted(CN_CLOUD_ASNS):
+        nets = table.prefixes(asn, CLOUD_MIN_PEERS)
+        asns[asn] = {"name": CN_CLOUD_ASNS[asn], "source": "routeviews",
+                     "routes": len(nets)}
+        if asn not in MAINLAND_CLOUD_ASNS:
+            continue
+        if asn_country(asn) != "CN":
+            not_cn.append(asn)
+            log.warning("AS%d is not registered in CN in APNIC's file; its "
+                        "routes move nothing", asn)
+            continue
+        for n in nets:
+            if table.origins_of(n) <= MAINLAND_CLOUD_ASNS:
+                routes.append((n, asn))
+    return routes, {"asns": asns, "not_registered_in_cn": not_cn}
 
-    Every located part (see _resource_parts) of the cloud ASNs' space that
-    lies inside the APNIC space of a region other than
-    RELOCATION_KEEP_REGIONS is placed where it is located: it stays when
-    that is the registered region; otherwise it leaves the region and joins
-    the located country if that is a target region, or belongs to no region.
-    Space without a location stays where it is registered.
+
+def relocate_cloud_space(region_data, routes, stats=None):
+    """List in CN the space registered in RELOCATION_FROM that a mainland
+    cloud ASN originates (see mainland_routes). Space registered in any
+    other region stays there, and is only counted.
 
     Returns (region_data, moved_in, provenance, moved_space, stats):
       region_data  new dict, the input minus the moved space
-      moved_in     {cc: [IPv4Network]}: moved space located in a target region
-      provenance   {cc: {cidr: {asn, tier, level}}} for moved_in
-      moved_space  [IPv4Network]: all moved space; the cloud supplement
-                   skips any prefix that touches it
+      moved_in     {CN: [IPv4Network]}
+      provenance   {CN: {cidr: {asn, tier, level}}} for moved_in
+      moved_space  [IPv4Network]: the cloud supplement skips any prefix
+                   that touches it
       stats        summary for meta.json
     """
-    if geo is None:
-        geo = fetch_cloud_geoloc()
     index = build_region_index(region_data)
-    checked = []
-    kept = []
-    moved = defaultdict(list)  # registered -> [(net, cc, asn)]
-    for net, cc, asn in geo.parts:
-        registered = next((rcc for rcc, idx in index.items()
-                           if idx.containing(net) is not None), None)
-        if registered is None or registered in RELOCATION_KEEP_REGIONS:
-            continue  # the supplement's job, as before
-        checked.append(net)
-        if cc == registered:
-            kept.append(net)
-        else:
-            moved[registered].append((net, cc, asn))
+    moved = defaultdict(list)   # registered -> [(net, asn)]
+    left = defaultdict(list)    # registered elsewhere, left in place
+    for n, asn in routes:
+        registered = next((cc for cc, idx in index.items()
+                           if idx.containing(n) is not None), None)
+        if registered is None or registered == RELOCATION_TO:
+            continue  # unregistered: the supplement's job
+        (moved if registered in RELOCATION_FROM else left)[registered].append((n, asn))
 
-    stats = {
-        "asns": geo.asns,
-        "located_addresses": _addresses(checked),
-        "kept_addresses": _addresses(kept),
-        "moved_addresses": {},    # "SG->JP": addresses moved
-        "removed_addresses": {},  # registered region -> addresses removed
-        "added_addresses": {},    # target region -> addresses added
-    }
+    out = dict(stats or {})
+    out.update({"rule": "registered in SG, originated by a mainland China cloud ASN",
+                "moved_addresses": {}, "removed_addresses": {},
+                "added_addresses": {}, "left_in_place": {}})
     new_region_data = {}
     for cc, nets in region_data.items():
         parts = moved.get(cc)
         if not parts:
             new_region_data[cc] = list(nets)
             continue
-        holes = SortedNetworks([p for p, _, _ in parts])
-        out = []
+        holes = SortedNetworks([n for n, _ in parts])
+        kept = []
         for n in nets:
-            out.extend(subtract_excluded_from_network(n, holes))
-        new_region_data[cc] = out
-        stats["removed_addresses"][cc] = sum(h.num_addresses for h in holes.nets)
+            kept.extend(subtract_excluded_from_network(n, holes))
+        new_region_data[cc] = kept
+        out["removed_addresses"][cc] = _addresses(holes.nets)
+        out["moved_addresses"][f"{cc}->{RELOCATION_TO}"] = _addresses(holes.nets)
+    out["left_in_place"] = {cc: _addresses([n for n, _ in v]) for cc, v in sorted(left.items())}
 
-    moved_in = defaultdict(list)
-    provenance = defaultdict(dict)
-    pairs = defaultdict(list)
-    for registered, parts in moved.items():
-        for part, located, asn in parts:
-            pairs[f"{registered}->{located}"].append(part)
-            if located in TARGET_REGIONS:
-                moved_in[located].append(part)
-                provenance[located][str(part)] = {
-                    "asn": asn, "tier": _ASN_TIER_MAP.get(asn), "level": "L1"}
-    stats["moved_addresses"] = {k: _addresses(v) for k, v in sorted(pairs.items())}
-    stats["added_addresses"] = {cc: _addresses(v) for cc, v in sorted(moved_in.items())}
-    moved_space = list(ipaddress.collapse_addresses(
-        p for parts in moved.values() for p, _, _ in parts))
+    provenance = {}
+    all_moved = [n for v in moved.values() for n, _ in v]
+    for v in moved.values():
+        for n, asn in v:
+            provenance.setdefault(RELOCATION_TO, {})[str(n)] = {
+                "asn": asn, "tier": _ASN_TIER_MAP.get(asn), "level": "L1"}
+    moved_in = ({RELOCATION_TO: list(ipaddress.collapse_addresses(all_moved))}
+                if all_moved else {})
+    if all_moved:
+        out["added_addresses"][RELOCATION_TO] = _addresses(all_moved)
 
-    log.info("[relocate] %s addresses located in the regions' space: %s kept, "
-             "removed %s", f"{stats['located_addresses']:,}",
-             f"{stats['kept_addresses']:,}", stats["removed_addresses"] or "nothing")
-    return (new_region_data,
-            {cc: list(ipaddress.collapse_addresses(v)) for cc, v in moved_in.items()},
-            dict(provenance), moved_space, stats)
+    log.info("[relocate] moved %s; left in place %s",
+             out["moved_addresses"] or "nothing", out["left_in_place"] or "nothing")
+    return new_region_data, moved_in, provenance, list(ipaddress.collapse_addresses(all_moved)), out
 
 
-def build_cloud_supplementary_networks(region_data, skip=None, geo=None):
-    """Fetch cloud ASN prefixes, classify by country, keep TARGET_REGIONS only.
+def build_cloud_supplementary_networks(region_data, table, routes, skip=None):
+    """Add cloud space registered outside the regions.
 
-    `skip`: space relocate_cloud_space() moved; a prefix touching it is left
-    alone, so moved space can never be claimed back by its old region.
-    `geo`: a CloudGeo; a prefix outside the regions' APNIC space is placed
-    from it (L1) before the cache or a per-prefix RIPEstat lookup is tried.
+    Every prefix a cloud ASN originates (CLOUD_MIN_PEERS peers) that lies in
+    no region's APNIC space is listed in CN when it is a mainland route (see
+    mainland_routes); any other has no location and is left out. Prefixes
+    inside a region's space are already listed (L0); `skip` is the space
+    relocate_cloud_space() moved.
 
-    Returns:
-        supp:            dict[cc, list[IPv4Network]]  — collapsed supplementary networks
-        supp_provenance: dict[cc, dict[cidr_str, {asn, tier}]]  — pre-collapse provenance
-        stats:           run statistics dict
+    Returns (supp, supp_provenance, stats).
     """
     stats = {
         "prefixes_fetched": 0,
         "kept_per_region": {},
-        "dropped_other_country": 0,
-        "dropped_unknown": 0,
         "l0_local_hit": 0,
-        "cache_hit": 0,
-        "l1_success": 0,
-        "l2_fallback": 0,
-        "l3_fallback": 0,
+        "dropped_no_location": 0,
         "dropped_region_conflict": 0,
         "trimmed_region_conflict": 0,
         "handled_by_relocation": 0,
-        "geo_hit": 0,
-        "asns_failed": [],
-        "duration_seconds": 0.0,
         "asn_count": len(CN_CLOUD_ASNS),
         "tier1_asn_count": len(CN_CLOUD_ASNS_TIER1),
         "tier2_asn_count": len(CN_CLOUD_ASNS_TIER2),
     }
-
-    supp_raw = defaultdict(list)
-    supp = {}
-    # provenance: cc -> {cidr_str -> {asn, tier}} — pre-collapse, for metadata
-    _supp_provenance: dict = defaultdict(dict)
-    _t0 = time.time()
-    # Build the APNIC containment / conflict index once; v3.4 rescanned every
-    # region list linearly for each of ~1,900 prefixes.
+    mainland = {str(n) for n, _ in routes}
     region_index = build_region_index(region_data)
     skip_index = SortedNetworks(skip or [])
+    supp_raw = defaultdict(list)
+    provenance = defaultdict(dict)
 
-    log.info("[cloud-supp] build_cloud_supplementary_networks start")
-
-    for asn, name in CN_CLOUD_ASNS.items():
-        try:
-            prefixes = fetch_asn_prefixes(asn)
-        except Exception as e:
-            log.warning("[cloud-supp] ASN %s (%s) fetch failed: %s", asn, name, e)
-            stats["asns_failed"].append(asn)
-            continue
-
-        for p in prefixes:
+    for asn in sorted(CN_CLOUD_ASNS):
+        for p in table.prefixes(asn, CLOUD_MIN_PEERS):
             stats["prefixes_fetched"] += 1
             if skip_index and skip_index.overlapping(p):
                 stats["handled_by_relocation"] += 1
                 continue
-
-            cc, level, from_cache = None, None, False
-            if geo is not None and not any(
-                    idx.containing(p) is not None for idx in region_index.values()):
-                cc, _share = _dominant(geo.shares(p))
-                if cc:
-                    level = "L1"
-                    stats["geo_hit"] += 1
-            if cc is None:
-                cc, level, from_cache = fetch_prefix_country(str(p), asn, region_index)
-
-            if from_cache:
-                stats["cache_hit"] += 1
-            if level == "L0":
+            if any(idx.containing(p) is not None for idx in region_index.values()):
                 stats["l0_local_hit"] += 1
-            elif level == "L1":
-                stats["l1_success"] += 1
-            elif level == "L2":
-                stats["l2_fallback"] += 1
-            elif level == "L3":
-                stats["l3_fallback"] += 1
-
-            if cc is None:
-                stats["dropped_unknown"] += 1
                 continue
-
-            if cc not in TARGET_REGIONS:
-                stats["dropped_other_country"] += 1
+            if str(p) not in mainland:
+                stats["dropped_no_location"] += 1
                 continue
-
-            try:
-                net = ipaddress.ip_network(p, strict=False)
-            except Exception:
-                stats["dropped_unknown"] += 1
-                continue
-
-            conflict_free_parts = subtract_region_conflicts(net, cc, region_index)
-            if not conflict_free_parts:
+            cc = RELOCATION_TO
+            parts = subtract_region_conflicts(p, cc, region_index)
+            if not parts:
                 stats["dropped_region_conflict"] += 1
                 continue
-
-            if len(conflict_free_parts) != 1 or conflict_free_parts[0] != net:
+            if len(parts) != 1 or parts[0] != p:
                 stats["trimmed_region_conflict"] += 1
+            supp_raw[cc].extend(parts)
+            stats["kept_per_region"][cc] = stats["kept_per_region"].get(cc, 0) + len(parts)
+            for part in parts:
+                provenance[cc][str(part)] = {
+                    "asn": asn, "tier": _ASN_TIER_MAP.get(asn), "level": "L1"}
 
-            supp_raw[cc].extend(conflict_free_parts)
-            stats["kept_per_region"][cc] = (
-                stats["kept_per_region"].get(cc, 0) + len(conflict_free_parts)
-            )
-            # Record pre-collapse provenance for each kept prefix.
-            # `level` (L0/L1/L2 from fetch_prefix_country above) is carried
-            # through so downstream confidence can reflect real signal
-            # strength instead of a hardcoded value.
-            for part in conflict_free_parts:
-                _supp_provenance[cc][str(part)] = {
-                    "asn": asn,
-                    "tier": _ASN_TIER_MAP.get(asn),
-                    "level": level,
-                }
-
-    for cc, nets in supp_raw.items():
-        supp[cc] = list(ipaddress.collapse_addresses(nets))
-
-    stats["duration_seconds"] = round(time.time() - _t0, 3)
-    _save_geoloc_cache()
-    return supp, dict(_supp_provenance), stats
+    supp = {cc: list(ipaddress.collapse_addresses(v)) for cc, v in supp_raw.items()}
+    return supp, dict(provenance), stats
 
 
 def parse_and_cleanse(raw_data, excluded_networks):
@@ -1771,7 +1188,8 @@ def save_txt_outputs(normalized_data, output_dir="output"):
             f.write(f"# Version     : {__version__}\n")
             f.write(f"# Region      : {payload['region_name']}\n")
             f.write(f"# Last Updated: {timestamp}\n")
-            f.write("# Source      : APNIC delegated + BGP multi-source fusion\n")
+            f.write("# Source      : APNIC delegated + RouteViews BGP origins\n")
+            f.write("# Credit      : uses data provided by RouteViews (routeviews.org), CC BY 4.0\n")
             f.write(f"# Total CIDRs : {payload['total_cidrs']}\n")
             f.write(f"# Total IPs   : {payload['total_ips']:,}\n")
             f.write(
@@ -1824,7 +1242,7 @@ def save_json_outputs(normalized_data, asn_report, parse_stats, output_dir="outp
         "project": "ipnova",
         "version": __version__,
         "generated_at": generated_at,
-        "source": "APNIC delegated + BGP multi-source fusion",
+        "source": "APNIC delegated + RouteViews BGP origins (route-views2)",
         "build": {
             # Pin this artifact to its source revision. Lets downstream
             # consumers reproduce the build, and lets the author identify
@@ -1832,7 +1250,7 @@ def save_json_outputs(normalized_data, asn_report, parse_stats, output_dir="outp
             "commit_sha": commit_sha,
             "user_agent": USER_AGENT,
             "python": sys.version.split()[0],
-            "ripe": parse_stats.get("ripe"),
+            "bgp": parse_stats.get("bgp"),
         },
         "provenance": {
             # Canary CIDR set embedded in published artifacts. These are
@@ -1902,20 +1320,26 @@ def build_parser():
         help="Output directory (default: output)",
     )
     parser.add_argument(
-        "--skip-ripe",
+        "--skip-bgp",
         action="store_true",
-        help="Skip all RIPE Stat queries (static blacklist only, no cloud supplement)",
+        help="Read no BGP data (static anycast list only, no cloud space)",
+    )
+    parser.add_argument(
+        "--bgp-table",
+        metavar="PATH",
+        help="Read BGP origins from a table written by bgp.Table.write_tsv() "
+             "instead of the newest RouteViews snapshot",
     )
     parser.add_argument(
         "--skip-cloud-supplement",
         action="store_true",
-        help="Skip CN cloud ASN supplement (APNIC-only output)",
+        help="Skip cloud space outside the regions' registrations",
     )
     parser.add_argument(
         "--skip-relocation",
         action="store_true",
-        help="Keep cloud providers' space in the region it is registered "
-             "in, even when it is operated elsewhere",
+        help="Keep cloud space in the region it is registered in, even "
+             "when a mainland China cloud ASN originates it",
     )
     parser.add_argument(
         "--skip-sanity",
@@ -1927,14 +1351,6 @@ def build_parser():
         action="store_true",
         help="Skip canary CIDR injection (for verification builds; "
              "do NOT use for published artifacts)",
-    )
-    parser.add_argument(
-        "--ripe-budget",
-        type=int,
-        default=RIPE_BREAKER_MAX_PHASE_SECONDS,
-        metavar="SECONDS",
-        help="Wall-clock cap for all RIPE Stat traffic before the circuit "
-             f"breaker trips (default: {RIPE_BREAKER_MAX_PHASE_SECONDS})",
     )
     parser.add_argument(
         "-v", "--verbose",
@@ -1952,27 +1368,10 @@ def build_parser():
 # ================================================================
 # Main
 # ================================================================
-def ripe_breaker_status():
-    """Snapshot of the RIPE circuit breaker, recorded in meta.json so a
-    degraded (partially supplemented) build is visible to consumers."""
-    return {
-        "breaker_tripped": _RIPE_BREAKER_TRIPPED,
-        "consecutive_failures": _RIPE_CONSECUTIVE_FAILURES,
-        "phase_seconds": (round(time.monotonic() - _RIPE_PHASE_START, 1)
-                          if _RIPE_PHASE_START else 0.0),
-        "phase_budget_seconds": RIPE_BREAKER_MAX_PHASE_SECONDS,
-    }
-
-
 def main(argv=None):
-    global RIPE_BREAKER_MAX_PHASE_SECONDS
     parser = build_parser()
     args = parser.parse_args(argv)
     setup_logging(verbose=args.verbose)
-    if args.ripe_budget <= 0:
-        parser.error("--ripe-budget must be a positive number of seconds")
-    RIPE_BREAKER_MAX_PHASE_SECONDS = args.ripe_budget
-    set_geoloc_cache_path(args.output_dir)
 
     log.info("=" * 55)
     log.info("  ipnova %s - High-quality IP database generator", __version__)
@@ -1984,11 +1383,15 @@ def main(argv=None):
     with StepTimer("APNIC download"):
         raw_data = download_apnic_data()
 
-    # Step 2: Build exclusion set
+    # Step 2: BGP origins (RouteViews) and the exclusion set
+    table = None
+    if args.skip_bgp:
+        log.info("Skipping BGP data (--skip-bgp)")
+    else:
+        with StepTimer("RouteViews snapshot"):
+            table = load_bgp_table(args.bgp_table)
     with StepTimer("Exclusion set build"):
-        excluded_networks, asn_report = build_excluded_networks(
-            skip_ripe=args.skip_ripe
-        )
+        excluded_networks, asn_report = build_excluded_networks(table)
 
     # Step 3: Parse and filter
     with StepTimer("Parse and filter"):
@@ -2013,30 +1416,30 @@ def main(argv=None):
         log.info("Canary CIDR injection skipped (--skip-canary)")
         parse_stats["canary_injected"] = 0
 
-    # Step 3.5: CN cloud ASN supplement
+    # Step 3.5: cloud space (see MAINLAND_CLOUD_ASNS)
     supp = None
-    if args.skip_ripe or args.skip_cloud_supplement:
-        log.info("Skipping cloud ASN supplement")
+    parse_stats["bgp"] = table.summary() if table else None
+    if table is None or args.skip_cloud_supplement:
+        log.info("Skipping cloud space")
         supp_provenance = {}
-        reason = "skip_ripe" if args.skip_ripe else "skip_cloud_supplement"
+        reason = "skip_bgp" if table is None else "skip_cloud_supplement"
         parse_stats["cloud_supplement"] = {"skipped": True, "reason": reason}
         parse_stats["cloud_relocation"] = {"skipped": True, "reason": reason}
     else:
-        # Step 3.4: cloud space goes where it is operated.
-        geo, moved_space = None, []
-        moved_in, moved_provenance = {}, {}
+        routes, route_stats = mainland_routes(table, apnic_asn_countries(raw_data))
+        moved_space, moved_in, moved_provenance = [], {}, {}
         if args.skip_relocation:
             log.info("Skipping cloud relocation (--skip-relocation)")
             parse_stats["cloud_relocation"] = {"skipped": True,
-                                               "reason": "skip_relocation"}
+                                               "reason": "skip_relocation", **route_stats}
         else:
             with StepTimer("Cloud relocation"):
-                geo = fetch_cloud_geoloc()
                 (region_data, moved_in, moved_provenance, moved_space,
-                 parse_stats["cloud_relocation"]) = relocate_cloud_space(region_data, geo)
+                 parse_stats["cloud_relocation"]) = relocate_cloud_space(
+                    region_data, routes, route_stats)
         with StepTimer("Cloud ASN supplement"):
             supp, supp_provenance, supp_stats = build_cloud_supplementary_networks(
-                region_data, skip=moved_space, geo=geo)
+                region_data, table, routes, skip=moved_space)
         parse_stats["cloud_supplement"] = supp_stats
         for cc, nets in moved_in.items():
             supp[cc] = list(ipaddress.collapse_addresses(supp.get(cc, []) + nets))
@@ -2066,13 +1469,6 @@ def main(argv=None):
     parse_stats["prefixes_after_collapse"] = sum(
         v.get("total_cidrs", 0) for v in normalized_data.values()
     )
-
-    parse_stats["ripe"] = ripe_breaker_status()
-    if _RIPE_BREAKER_TRIPPED:
-        log.warning(
-            "RIPE circuit breaker tripped during this run — exclusion and/or "
-            "cloud supplement data may be incomplete (recorded in meta.json)."
-        )
 
     # Step 5: Sanity check
     if not args.skip_sanity:

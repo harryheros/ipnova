@@ -4,6 +4,18 @@ Releases, newest first. The weekly data updates are the
 `chore: update dataset` commits. Versions before 3.1.1 have no GitHub
 release.
 
+## 4.4.0 (2026-12-22)
+
+- **The Asia-Pacific lists use no RIPEstat data.** BGP origins come from one RouteViews snapshot a week (route-views2, University of Oregon, CC BY 4.0), streamed with pybgpkit in about two minutes. RIPEstat's announced prefixes, its geolocation (MaxMind GeoLite2) and its AS holder lookups are gone, with the RIPE circuit breaker, the geolocation cache and its mid-week keep-alive job. An IPNova commercial license now covers these lists too.
+- **Anycast networks** are excluded by every prefix they originate in the snapshot: 35,595 prefixes on 2026-12-22, against 35,686 from RIPEstat the run before. The static list stays as the fallback.
+- **Mainland cloud space** registered in SG is listed in CN when one of four mainland cloud ASNs originates it (AS37963 Aliyun, AS45090 Tencent, AS38365 Baidu, AS58593 Azure China) and no other cloud ASN does, on routes carried by at least two peers. Each of the four must be registered in CN in APNIC's file; AS45102 and AS132203 are too, and run space abroad, so the list is IPNova's own. This finds every address RIPEstat moved to CN (2,676,224) and 43,008 more that Aliyun began originating since.
+- **International cloud space stays where it is registered.** Without geolocation, Alibaba US, Alibaba Cloud Singapore, Tencent Cloud International and Huawei Clouds International space is no longer moved out of SG: on 2026-12-22 SG gains 4,613,120 addresses (+19.3%) while HK loses 2,752,256 (−15.7%), JP 469,760 and KR 259,072. CN, TW and MO are unchanged.
+- Space registered outside SG never moves, even when a mainland ASN originates it (counted as `left_in_place`).
+- `meta.json` (schema 3.5): `build.bgp` names the collector, snapshot and peers, and credits RouteViews; `build.ripe` is gone. `cloud_relocation` and `cloud_supplement` report the new rule's counts.
+- Options: `--bgp-table` reads a saved table instead of the archive, `--skip-bgp` builds from APNIC and the static list alone. `--skip-ripe` and `--ripe-budget` are gone.
+- A snapshot from fewer than 8 peers or 5 million routes is refused, as is one in which most anycast networks originate nothing; the build then stops and the last good lists stay online.
+- 67 offline tests.
+
 ## 4.3.0 (2026-12-22)
 
 - **The global dataset is registry data only.** Every country, CN, HK, TW, MO, JP, KR and SG included, is what the five registries' delegation files say. Until 4.2.2 those seven took their IPv4 from the Asia-Pacific lists, which are refined with RIPEstat BGP and geolocation data, so the global files carried data derived from RIPEstat. They now carry none, and an IPNova commercial license covers them in full.

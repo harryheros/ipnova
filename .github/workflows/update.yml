@@ -3,7 +3,6 @@ name: Update IPNova Dataset
 on:
   schedule:
     - cron: "17 2 * * 1"   # Every Monday 02:17 UTC: full dataset build
-    - cron: "17 3 * * 4"   # Every Thursday: geoloc cache keep-alive only
   workflow_dispatch:         # Manual trigger
 
 permissions:
@@ -20,24 +19,7 @@ env:
   PIP_DISABLE_PIP_VERSION_CHECK: "1"
 
 jobs:
-  # GitHub evicts caches that have not been accessed for 7 days — exactly the
-  # weekly build period — so the geoloc cache was routinely gone by the next
-  # Monday. A mid-week restore counts as an access and keeps it alive.
-  cache-keepalive:
-    if: github.event_name == 'schedule' && github.event.schedule == '17 3 * * 4'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Touch geoloc cache
-        uses: actions/cache/restore@v5
-        with:
-          path: output/.geoloc_cache.json
-          key: geoloc-cache-${{ runner.os }}-keepalive-${{ github.run_id }}
-          restore-keys: |
-            geoloc-cache-${{ runner.os }}-
-
   update:
-    if: github.event_name != 'schedule' || github.event.schedule == '17 2 * * 1'
     runs-on: ubuntu-latest
     timeout-minutes: 60
 
@@ -65,18 +47,6 @@ jobs:
       - name: Offline test suite
         run: python -m pytest -q tests/
 
-      - name: Restore geoloc cache
-        uses: actions/cache/restore@v5
-        with:
-          path: output/.geoloc_cache.json
-          # Caches are immutable per key. v3.4 saved under the same key it
-          # restored from, so after the first run every save was rejected
-          # ("cache already exists") and the cache never refreshed. Each run
-          # now saves under a unique key and restores the newest by prefix.
-          key: geoloc-cache-${{ runner.os }}-${{ github.run_id }}
-          restore-keys: |
-            geoloc-cache-${{ runner.os }}-
-
       - name: Snapshot previous counts
         id: prev_counts
         shell: bash
@@ -89,15 +59,10 @@ jobs:
             echo 'prev_meta={}' >> "$GITHUB_OUTPUT"
           fi
 
+      # Reads APNIC's delegation file and the newest RouteViews snapshot
+      # (route-views2, about 80 MB, streamed; about two minutes).
       - name: Generate dataset
         run: python3 generate_ip_list.py
-
-      - name: Save geoloc cache
-        uses: actions/cache/save@v5
-        if: always() && hashFiles('output/.geoloc_cache.json') != ''
-        with:
-          path: output/.geoloc_cache.json
-          key: geoloc-cache-${{ runner.os }}-${{ github.run_id }}
 
       - name: Validate output
         run: python3 scripts/validate_output.py
@@ -139,7 +104,7 @@ jobs:
 
               lines.append(f'{cc}: {p_cidrs} -> {c_cidrs} ({sign}{diff})')
 
-          # Cloud space moved to the region it is operated in (v4.2.0).
+          # Mainland cloud space registered in SG, listed in CN (v4.4.0).
           rel = (curr_meta.get('parsing') or {}).get('cloud_relocation') or {}
           if rel.get('moved_addresses'):
               lines.append('relocated: ' + ', '.join(
@@ -199,8 +164,8 @@ jobs:
       # Global dataset (all RIRs, IPv4 + IPv6) -> `data` branch. The branch
       # is force-pushed with a single commit every run, so its size never
       # grows with history (a weekly binary commit on main would add
-      # ~1 GB/year). Registry data only: it reads nothing from output/, so
-      # RIPEstat (used by the regional lists) never reaches it.
+      # ~1 GB/year). Registry data only: it reads nothing from output/ and
+      # no BGP data.
       - name: Build global dataset
         shell: bash
         run: |
@@ -240,20 +205,14 @@ jobs:
               print("\n> [!NOTE]\n> A registry's own server failed; its file was taken from a mirror "
                     f"({', '.join(via)}). See `failed` in meta.json.")
           try:
-              m = json.load(open("../output/meta.json"))
-              ripe = m.get("build", {}).get("ripe") or {}
-              cs = m.get("parsing", {}).get("cloud_supplement") or {}
-              rel = m.get("parsing", {}).get("cloud_relocation") or {}
+              b = json.load(open("../output/meta.json")).get("build", {}).get("bgp")
           except (OSError, ValueError):
-              ripe, cs, rel = {}, {}, {}
-          stale = sorted(a for a, s in (rel.get("asns") or {}).items() if s.get("source") != "ripestat")
-          if ripe.get("breaker_tripped") or cs.get("asns_failed") or stale:
-              print("\n> [!WARNING]\n> **Asia-Pacific lists: degraded build** — RIPE Stat budget ran out or failed "
-                    f"(breaker: {ripe.get('breaker_tripped')}, failed ASNs: {cs.get('asns_failed') or 'none'}, "
-                    f"location from cache or missing: {', '.join(stale) or 'none'}). "
-                    "CN's APNIC space is unaffected; cloud space for the other regions may be incomplete or "
-                    "still listed where it is registered this week. The global dataset uses no RIPE Stat "
-                    "data and is unaffected.")
+              b = {}
+          if b:
+              print(f"\nAsia-Pacific lists: RouteViews {b.get('collector')} {b.get('snapshot')}, {b.get('peers')} peers.")
+          elif b is None:
+              print("\n> [!WARNING]\n> **Asia-Pacific lists: built without BGP data** — anycast networks "
+                    "were excluded by the static list alone and no cloud space was placed.")
           PY
 
   notify-failure:
@@ -278,7 +237,7 @@ jobs:
               '',
               'Possible causes:',
               '- APNIC upstream unavailable or returned abnormal data',
-              '- RIPE Stat API failure rate exceeded 50%',
+              '- RouteViews snapshot unreadable or too small (fewer than 8 peers)',
               '- Sanity check failed (CIDR counts below minimum thresholds)',
               '- Output integrity / cross-region overlap check failed',
               '- MMDB build or format generation failed',
