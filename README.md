@@ -82,10 +82,10 @@ python3 scripts/build_global.py             # Global dataset
 
 - **Non-commercial use**: permitted under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
 - **Commercial use** (SaaS, API resale, redistribution, paid products, use inside a company beyond research): requires prior written authorization — see [COMMERCIAL_LICENSE.md](./COMMERCIAL_LICENSE.md), or ask at [novaod.com/licensing](https://novaod.com/licensing). A commercial license covers the global dataset and, from 4.4.0, the Asia-Pacific lists, with RouteViews credited as in [Data sources](#data-sources).
-- **Project names**: "IPNova", "DomainNova", "ShieldNova", "DNSNova", "RuleNova", "OsNova", "HarryWrt" and "Nova infrastructure toolkit" identify projects by the original author and may not be used for derivative products without attribution.
+- **Project names**: "IPNova", "DomainNova", "ShieldNova", "DNSNova", "RuleNova", "OsNova", "HarryWrt", "GateNova" and "Nova family" identify projects by the original author and may not be used for derivative products without attribution.
 - **Provenance**: published files contain documentation-reserved ranges (RFC 5737) that never route on the Internet but make unattributed redistribution detectable.
 - **Trademarks**: MaxMind, GeoIP and GeoLite are trademarks of MaxMind, Inc. IPNova is independent and contains no MaxMind data. The MMDB files use the open MaxMind DB format; `database_type` is set to `GeoLite2-Country` only so existing reader software can open them.
 
 If IPNova is useful to you, a ⭐ is appreciated.
 
-Part of the [Nova infrastructure toolkit](https://github.com/harryheros).
+Part of the [Nova family](https://github.com/harryheros).
