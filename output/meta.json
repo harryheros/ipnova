@@ -1,18 +1,18 @@
 {
   "schema_version": "3.5",
   "project": "ipnova",
-  "version": "4.5.0",
-  "generated_at": "2026-12-22T23:18:45.171210+00:00",
+  "version": "4.5.1",
+  "generated_at": "2026-12-27T00:46:47.399386+00:00",
   "source": "APNIC delegated + RouteViews BGP origins (route-views2)",
   "build": {
-    "commit_sha": "85989d4bb77f5a916c5a00becd3aff3f2c62921f",
-    "user_agent": "ipnova/4.5.0 (+https://github.com/harryheros/ipnova)",
+    "commit_sha": "f247d0333c42cc40bf3dc0ba9dab280ee382f0e9",
+    "user_agent": "ipnova/4.5.1 (+https://github.com/harryheros/ipnova)",
     "python": "3.13.18",
     "bgp": {
       "collector": "route-views2",
-      "snapshot": "rib.20261222.2200.bz2",
+      "snapshot": "rib.20261227.0000.bz2",
       "peers": 20,
-      "routes": 18742261,
+      "routes": 18710047,
       "credit": "Data provided by RouteViews (https://www.routeviews.org/), CC BY 4.0"
     }
   },
@@ -40,15 +40,15 @@
   "counts": {
     "CN": {
       "cidrs": 5526,
-      "ips": 345647368
+      "ips": 345647112
     },
     "HK": {
       "cidrs": 2547,
       "ips": 14811976
     },
     "TW": {
-      "cidrs": 766,
-      "ips": 35726856
+      "cidrs": 765,
+      "ips": 35726344
     },
     "MO": {
       "cidrs": 31,
@@ -56,15 +56,15 @@
     },
     "JP": {
       "cidrs": 3234,
-      "ips": 188488200
+      "ips": 188480008
     },
     "KR": {
       "cidrs": 1047,
       "ips": 112469320
     },
     "SG": {
-      "cidrs": 1668,
-      "ips": 25468744
+      "cidrs": 1666,
+      "ips": 25205832
     }
   },
   "exclusion": {
@@ -87,7 +87,7 @@
       396982
     ],
     "asns_failed": [],
-    "dynamic_prefixes": 35580,
+    "dynamic_prefixes": 35584,
     "static_blacklist": [
       "1.0.0.0/24",
       "1.1.1.0/24",
@@ -100,19 +100,19 @@
     ]
   },
   "parsing": {
-    "lines_processed": 21711,
-    "source_networks": 21711,
-    "cidrs_kept": 21852,
-    "cidrs_excluded": 178,
-    "excluded_source_networks": 96,
+    "lines_processed": 21714,
+    "source_networks": 21714,
+    "cidrs_kept": 21853,
+    "cidrs_excluded": 181,
+    "excluded_source_networks": 98,
     "parse_errors": 0,
-    "prefixes_before_collapse": 21905,
-    "prefixes_after_collapse": 14819,
+    "prefixes_before_collapse": 21906,
+    "prefixes_after_collapse": 14816,
     "cloud_supplement": {
-      "prefixes_fetched": 6304,
+      "prefixes_fetched": 6305,
       "kept_per_region": {},
       "l0_local_hit": 5428,
-      "dropped_no_location": 672,
+      "dropped_no_location": 673,
       "dropped_region_conflict": 0,
       "trimmed_region_conflict": 0,
       "handled_by_relocation": 204,
@@ -135,7 +135,7 @@
         "45090": {
           "name": "Tencent",
           "source": "routeviews",
-          "routes": 2207
+          "routes": 2208
         },
         "45102": {
           "name": "Alibaba US Technology",
@@ -145,22 +145,22 @@
         "58593": {
           "name": "Azure China (21Vianet Blue Cloud)",
           "source": "routeviews",
-          "routes": 37
+          "routes": 38
         },
         "132203": {
           "name": "Tencent Cloud International",
           "source": "routeviews",
-          "routes": 1161
+          "routes": 1159
         },
         "134963": {
           "name": "Alibaba Cloud Singapore",
           "source": "routeviews",
-          "routes": 259
+          "routes": 261
         },
         "136907": {
           "name": "Huawei Clouds International",
           "source": "routeviews",
-          "routes": 570
+          "routes": 569
         }
       },
       "not_registered_in_cn": [],
@@ -187,6 +187,6 @@
     "SG": 300
   },
   "checksum": {
-    "data_json_sha256": "536b38bf4b35bbabf34eba46c6fcce3756096fb52f2a9c4f7319a9f9c7ee5bce"
+    "data_json_sha256": "69b670398d6fcc7116c2cc50b4c349aed3b3bc51d032ef441047e462f5ab28d4"
   }
 }

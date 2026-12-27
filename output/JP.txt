@@ -1,11 +1,11 @@
 # Project     : ipnova
-# Version     : 4.5.0
+# Version     : 4.5.1
 # Region      : Japan
-# Last Updated: 2026-12-22 23:18:45 UTC
+# Last Updated: 2026-12-27 00:46:47 UTC
 # Source      : APNIC delegated + RouteViews BGP origins
 # Credit      : uses data provided by RouteViews (routeviews.org), CC BY 4.0
 # Total CIDRs : 3234
-# Total IPs   : 188,488,200
+# Total IPs   : 188,480,008
 # Note        : Each region is separated — this file contains Japan only
 # Provenance  : includes a few RFC5737 documentation-reserved CIDRs as
 #               fingerprints; they never route publicly and are safe to ignore
@@ -1577,7 +1577,7 @@
 126.48.0.0/14
 126.52.0.0/17
 126.52.160.0/19
-126.52.192.0/18
+126.52.192.0/19
 126.53.0.0/16
 126.54.0.0/15
 126.56.0.0/13
