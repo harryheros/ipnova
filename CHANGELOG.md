@@ -4,6 +4,21 @@ Releases, newest first. The weekly data updates are the
 `chore: update dataset` commits. Versions before 3.1.1 have no GitHub
 release.
 
+## 4.5.1 (2026-12-26)
+
+Checks before publishing. The rules for which address belongs where are those of 4.5.0.
+
+- **The shrink guard can no longer switch itself off.** When the last global build could not be read (GitHub unreachable, a damaged `meta.json`), the run took itself for the first one and compared with nothing. It now tries three times and then stops, and the last good data stays online. Only a repository without a `data` branch counts as a first build.
+- A manual run has a new input, `allow_shrink`, for a dataset that shrank for a good reason, or a last build that cannot be read.
+- **The Asia-Pacific lists' APNIC file is checked against its MD5**, as the global dataset's five files already were. A mismatch is read again, up to three times.
+- **A RouteViews snapshot that is not a full view** no longer stops the run: the one before it is used. Only an unreadable snapshot fell back until now.
+- **A registry's own server is checked more closely.** A file that is another registry's is refused, and when a file is older than the one published last time, a newer copy at a mirror is used. Without one, the registry's own file still counts.
+- **Rebuilding in the same directory** (`scripts/build_global.py` run twice) left the lists of countries the new build no longer had, checksums included. The weekly run starts from an empty directory and was not affected.
+- `validate_output.py` checks the address and CIDR counts in `meta.json` and `data.json` against the lists.
+- The global MMDB's description no longer says that seven countries are refined by IPNova; since 4.3.0 they are registry data like the others.
+- The MMDB check's third Macau sample was an address in Hong Kong, and warned on every build. It is now one of MTel's.
+- 81 offline tests.
+
 ## 4.5.0 (2026-12-22)
 
 - **The global dataset is signed.** Every build signs `SHA256SUMS` with IPNova's Ed25519 key into `SHA256SUMS.sig` (base64), so a copy changed on a CDN or mirror can be told from IPNova's files, checksums included. The public key is `keys/ipnova-data.pub`; the data branch README shows the two `openssl` and `sha256sum` commands that check a download. GateNova 1.3.6 and later take country lists only with a good signature.

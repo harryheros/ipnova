@@ -54,7 +54,6 @@ def configure(output_dir):
     REGION_FILES = {cc: OUTPUT_DIR / f"{cc}.txt" for cc in TARGET_REGIONS}
 
 
-_NETWORK_KEYS = {}
 # HK's APNIC allocation is naturally small and stable around the low
 # thousands. A sudden jump beyond MAX_HK_CIDRS suggests an upstream
 # anomaly: either APNIC re-classified large blocks, the BGP supplement
@@ -95,12 +94,8 @@ def ip_in_region(ip: str, nets):
     """
     ip_obj = ipaddress.ip_address(ip)
     ip_int = int(ip_obj)
-    keys = _NETWORK_KEYS.get(id(nets))
-    if keys is None:
-        keys = [int(n.network_address) for n in nets]
-        _NETWORK_KEYS[id(nets)] = keys
     # Find the rightmost candidate: all nets with network_address <= ip_int
-    idx = bisect.bisect_right(keys, ip_int) - 1
+    idx = bisect.bisect_right(nets, ip_int, key=lambda n: int(n.network_address)) - 1
     # Walk backwards — stop as soon as the broadcast_address is below ip_int
     while idx >= 0:
         net = nets[idx]
@@ -183,10 +178,18 @@ def check_integrity(meta: dict, region_nets: dict):
         if payload.get("total_cidrs") != len(json_list):
             fail(f"data.json {cc}.total_cidrs={payload.get('total_cidrs')} "
                  f"but cidrs has {len(json_list)} entries")
+        ips = sum(n.num_addresses for n in nets)
+        if payload.get("total_ips") != ips:
+            fail(f"data.json {cc}.total_ips={payload.get('total_ips')} "
+                 f"but its CIDRs hold {ips} addresses")
+        counts = (meta.get("counts") or {}).get(cc) or {}
+        if (counts.get("cidrs"), counts.get("ips")) != (len(nets), ips):
+            fail(f"meta.json counts {cc} as {counts}, "
+                 f"but {cc}.txt has {len(nets)} CIDRs and {ips} addresses")
         objs = payload.get("cidr_objects")
         if objs is not None and [o.get("cidr") for o in objs] != payload.get("cidrs"):
             fail(f"data.json {cc}.cidr_objects is out of sync with cidrs")
-    info("Region TXT files match data.json")
+    info("Region TXT files match data.json and the counts in meta.json")
 
 
 def check_meta(meta: dict, region_counts: dict):

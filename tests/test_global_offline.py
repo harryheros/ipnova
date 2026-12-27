@@ -165,6 +165,58 @@ def test_full_build_and_shrink_guard():
         bg.build(d / "dist3", prev, True, texts=fixtures())  # --allow-shrink
 
 
+def test_rebuild_in_the_same_directory():
+    """A country the new build does not have leaves no file behind, and the
+    signature of the earlier build goes."""
+    try:
+        import maxminddb
+        import mmdb_writer  # noqa: F401
+        import netaddr  # noqa: F401
+    except ImportError:
+        return  # CI installs all three
+    with tempfile.TemporaryDirectory() as d:
+        out = Path(d) / "dist"
+        bg.build(out, None, False, texts=fixtures())
+        assert (out / "country/ipv4/CA.txt").exists()
+        (out / "SHA256SUMS.sig").write_text("signature of the first build")
+        (out / "notes.txt").write_text("not ours")
+        texts = fixtures()
+        texts["arin"] = rir("arin", [r for r in texts["arin"].splitlines()
+                                     if r.startswith("arin|") and "|CA|" not in r and "summary" not in r])
+        meta = bg.build(out, None, False, texts=texts)
+        assert "CA" not in meta["countries"] and "US" in meta["countries"]
+        for fam in ("ipv4", "ipv6"):
+            have = {p.stem for p in (out / "country" / fam).glob("*.txt")}
+            assert have == {cc for cc, n in meta["countries"].items() if n[f"{fam}_cidrs"]}
+        assert "CA.txt" not in (out / "SHA256SUMS").read_text()
+        assert not (out / "SHA256SUMS.sig").exists() and (out / "notes.txt").exists()
+        with maxminddb.open_database(str(out / "ipnova-global-country.mmdb")) as r:
+            assert "refined" not in r.metadata().description["en"]   # registry data only since 4.3.0
+
+
+def test_last_build_must_be_readable():
+    """Without the last build's totals there is no shrink guard: that needs
+    --allow-shrink, and is never what a damaged file leads to."""
+    good = {"totals": {"countries": 239, "ipv4_addresses": 1, "ipv6_prefixes_48": 1}}
+    built, saved = [], bg.build
+    bg.build = lambda out, previous, allow: built.append(previous)
+    try:
+        with tempfile.TemporaryDirectory() as d:
+            prev = Path(d) / "previous.json"
+            args = ["--previous", str(prev), "--output", str(Path(d) / "dist")]
+            for content in (None, "", "{", "{}", "[]", '{"totals": {}}',
+                            '{"totals": {"countries": 239, "ipv4_addresses": 0, "ipv6_prefixes_48": 1}}'):
+                if content is not None:
+                    prev.write_text(content)
+                assert bg.main(args) == 1 and not built, content
+                assert bg.main([*args, "--allow-shrink"]) == 0 and built == [None], content
+                built.clear()
+            prev.write_text(json.dumps(good))
+            assert bg.main(args) == 0 and built == [good]
+    finally:
+        bg.build = saved
+
+
 def test_private_blocks_valid():
     for c in bg.PRIVATE_V4 + bg.PRIVATE_V6:
         ipaddress.ip_network(c)  # strict: raises on host bits
@@ -307,6 +359,27 @@ def test_the_registry_itself_comes_first():
         _, info = bg.load_registry("afrinic", None, TODAY)
     assert info["url"] == PRIMARY and "mirror_of" not in info and "failed" not in info
     assert not [u for u in net.asked if "afrinic.net" not in u], net.asked
+
+
+def test_the_registry_must_serve_its_own_file():
+    files = {**served(PRIMARY, afrinic(registry="apnic")), **served(AT_RIPE, afrinic())}
+    with Network(files):
+        _, info = bg.load_registry("afrinic", None, TODAY)
+    assert info["url"] == AT_RIPE and "'apnic'" in info["failed"][0]
+
+
+def test_registry_serving_an_older_file():
+    """A newer copy at a mirror is taken; without one the registry's own is
+    used after all, so that a file it took back does not stop the build."""
+    published = {"serial": "20261127", "enddate": "20261126"}
+    old = served(PRIMARY, afrinic(serial="20261121", end="20261120"))
+    with Network({**old, **served(AT_APNIC, afrinic())}):
+        _, info = bg.load_registry("afrinic", published, TODAY)
+    assert info["url"] == AT_APNIC and "older than the copy" in info["failed"][0]
+    with Network({**old, **served(AT_RIPE, afrinic(serial="20261121", end="20261120"))}):
+        parsed, info = bg.load_registry("afrinic", published, TODAY)
+    assert info["url"] == PRIMARY and info["enddate"] == "20261120" and "mirror_of" not in info
+    assert parsed["ipv4"]
 
 
 def test_bad_checksum_at_the_registry_falls_back():

@@ -169,25 +169,29 @@ def _yyyymmdd(value) -> date | None:
         return None
 
 
-def mirror_problem(name: str, pinfo: dict, published: dict | None, today: date) -> str | None:
-    """Why a mirror's copy must not be used, or None.
-
-    The registry's own file is the source; a mirror may have stopped
-    updating. So a mirror copy must be the registry's file, and must not
-    be older than the copy the last build published: publishing it then
-    loses nothing. With nothing to compare with, its data must end within
-    MAX_MIRROR_AGE_DAYS."""
-    if pinfo.get("registry") != name:
-        return f"the file is {pinfo.get('registry')!r}'s, not {name!r}'s"
+def older_than_published(pinfo: dict, published: dict | None) -> tuple[str | None, bool]:
+    """Whether a copy is older than the one the last build published: (how,
+    or None; whether the two could be compared)."""
     compared = False
     for key in ("enddate", "serial"):          # serials: dates or Unix times
         new, old = str(pinfo.get(key) or ""), str((published or {}).get(key) or "")
         if new.isdigit() and old.isdigit() and len(new) == len(old):
             if new < old:
-                return f"older than the copy published last time ({key} {new} < {old})"
+                return f"older than the copy published last time ({key} {new} < {old})", True
             compared = True
+    return None, compared
+
+
+def mirror_problem(name: str, pinfo: dict, published: dict | None, today: date) -> str | None:
+    """Why a mirror's copy must not be used, or None.
+
+    The registry's own file is the source; a mirror may have stopped
+    updating. So a mirror copy must not be older than the copy the last
+    build published: publishing it then loses nothing. With nothing to compare with, its data must end within
+    MAX_MIRROR_AGE_DAYS."""
+    older, compared = older_than_published(pinfo, published)
     if compared:
-        return None
+        return older
     end = _yyyymmdd(pinfo.get("enddate"))
     if end is None:
         return "no end date in its header to tell how current it is"
@@ -200,11 +204,13 @@ def load_registry(name: str, published: dict | None = None,
                   today: date | None = None) -> tuple[dict, dict]:
     """Download, check and parse one registry's delegation file: the
     registry's own copy, or, when that fails any check, the first mirror
-    copy that passes them all. published: this registry's entry in the
-    last build's meta.json "sources"."""
+    copy that passes them all. A registry's own copy that is only older than
+    the one published last time is used after all when no mirror has a newer
+    one: the registry decides what it publishes. published: this registry's
+    entry in the last build's meta.json "sources"."""
     today = today or datetime.now(timezone.utc).date()
     urls = registry_urls(name)
-    failed = []
+    failed, own = [], None
     for i, url in enumerate(urls):
         try:
             body, info = fetch_registry(name, url)
@@ -212,7 +218,13 @@ def load_registry(name: str, published: dict | None = None,
             if pinfo["ipv4_records"] < MIN_IPV4_RECORDS[name]:
                 raise GlobalBuildError(f"only {pinfo['ipv4_records']} IPv4 records "
                                        f"(expected >= {MIN_IPV4_RECORDS[name]})")
-            problem = mirror_problem(name, pinfo, published, today) if i else None
+            if pinfo["registry"] != name:
+                raise GlobalBuildError(f"the file is {pinfo['registry']!r}'s, not {name!r}'s")
+            if i:
+                problem = mirror_problem(name, pinfo, published, today)
+            else:
+                problem, _ = older_than_published(pinfo, published)
+                own = (parsed, {**info, **pinfo}) if problem else None
             if problem:
                 raise GlobalBuildError(problem)
         except GlobalBuildError as e:
@@ -226,6 +238,9 @@ def load_registry(name: str, published: dict | None = None,
             info["failed"] = failed
             log.warning("%s: using the copy at %s", name, url.split("/")[2])
         return parsed, info
+    if own:
+        log.warning("%s: no newer copy at a mirror; using the registry's own", name)
+        return own
     raise GlobalBuildError(f"{name}: no usable copy of the delegation file; refusing to publish ("
                            + "; ".join(failed) + ")")
 
@@ -470,8 +485,8 @@ def build_mmdb(per: dict, path: Path) -> None:
         database_type="GeoLite2-Country", languages=["en"],
         description={"en": (
             "IPNova global country database (IPv4 + IPv6) from the delegation "
-            "files of APNIC, ARIN, RIPE NCC, LACNIC and AFRINIC; CN/HK/TW/MO/JP/KR/SG "
-            "IPv4 refined by IPNova. Registration country, not geolocation. "
+            "files of APNIC, ARIN, RIPE NCC, LACNIC and AFRINIC. "
+            "Registration country, not geolocation. "
             "Independent dataset in MaxMind DB format; not affiliated with or "
             "endorsed by MaxMind, Inc. and contains no MaxMind data. "
             "https://github.com/harryheros/ipnova")},
@@ -516,6 +531,8 @@ def write_lists(per: dict, out: Path) -> None:
     for fam in ("ipv4", "ipv6"):
         d = out / "country" / fam
         d.mkdir(parents=True, exist_ok=True)
+        for old in d.glob("*.txt"):            # a country this build no longer has
+            old.unlink()
         for cc, fams in per.items():
             if fams[fam]:
                 (d / f"{cc}.txt").write_text("\n".join(map(str, fams[fam])) + "\n", encoding="utf-8")
@@ -533,6 +550,16 @@ def shrink_problems(meta: dict, previous: dict | None) -> list:
     if old and new < old * MIN_RATIO_COUNTRIES:
         problems.append(f"countries {old} -> {new}")
     return problems
+
+
+def read_previous(path: Path) -> dict:
+    """The last build's meta.json, with the totals the shrink guard needs."""
+    meta = json.loads(path.read_text(encoding="utf-8"))
+    totals = meta.get("totals") if isinstance(meta, dict) else None
+    for key in ("countries", "ipv4_addresses", "ipv6_prefixes_48"):
+        if not isinstance(totals, dict) or not isinstance(totals.get(key), int) or totals[key] <= 0:
+            raise ValueError(f"no totals.{key}")
+    return meta
 
 
 DATA_README = """# IPNova global dataset (`data` branch)
@@ -630,6 +657,7 @@ def build(output: Path, previous: dict | None, allow_shrink: bool,
         raise GlobalBuildError("geoip.dat round-trip mismatch")
     (output / "geoip.dat").write_bytes(dat)
 
+    (output / "SHA256SUMS.sig").unlink(missing_ok=True)    # signed an earlier build
     write_lists(per, output)
     mmdb_path = output / "ipnova-global-country.mmdb"
     build_mmdb(per, mmdb_path)
@@ -659,17 +687,23 @@ def build(output: Path, previous: dict | None, allow_shrink: bool,
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Build the IPNova global country dataset")
     ap.add_argument("--output", default="dist-global")
-    ap.add_argument("--previous", help="meta.json of the last published global build")
-    ap.add_argument("--allow-shrink", action="store_true")
+    ap.add_argument("--previous", help="meta.json of the last published global build, "
+                                       "for the shrink guard; must be readable")
+    ap.add_argument("--allow-shrink", action="store_true",
+                    help="publish even if the dataset shrank, or --previous cannot be read")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s  %(levelname)-7s  %(message)s",
                         datefmt="%H:%M:%S")
     previous = None
-    if args.previous and Path(args.previous).exists():
+    if args.previous:
         try:
-            previous = json.loads(Path(args.previous).read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            log.warning("could not read %s; shrink guard skipped", args.previous)
+            previous = read_previous(Path(args.previous))
+        except (OSError, ValueError) as e:
+            if not args.allow_shrink:
+                log.error("cannot compare with the last build, %s: %s "
+                          "(use --allow-shrink to build without)", args.previous, e)
+                return 1
+            log.warning("could not read %s (%s); shrink guard skipped", args.previous, e)
     try:
         build(Path(args.output), previous, args.allow_shrink)
     except GlobalBuildError as e:

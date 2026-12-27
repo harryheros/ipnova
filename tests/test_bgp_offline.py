@@ -91,6 +91,25 @@ def run_build(apnic=APNIC, table=TABLE, *extra):
     return lists, meta, data
 
 
+def test_snapshot_that_is_not_a_full_view_falls_back():
+    full = g.bgp.Table("full", g.bgp.MIN_PEERS, g.bgp.MIN_ROUTES, {})
+    short = g.bgp.Table("short", g.bgp.MIN_PEERS, g.bgp.MIN_ROUTES - 1, {})
+    saved = g.bgp.latest_ribs, g.bgp.Table.read_rib
+    try:
+        for tables, want in (([short, full], "full"), ([full, short], "full"), ([short, short, full], None)):
+            by_url = {f"https://x/{i}": t for i, t in enumerate(tables)}
+            g.bgp.latest_ribs = lambda http_get, by_url=by_url: list(by_url)
+            g.bgp.Table.read_rib = staticmethod(lambda url, asns, by_url=by_url: by_url[url])
+            try:
+                got = g.load_bgp_table().snapshot
+            except RuntimeError as e:
+                assert want is None and "4,999,999 routes" in str(e)
+            else:
+                assert got == want
+    finally:
+        g.bgp.latest_ribs, g.bgp.Table.read_rib = saved
+
+
 def test_sg_registered_space_a_mainland_cloud_as_originates_is_listed_in_cn():
     lists, meta, data = run_build()
     assert holds(lists["CN"], "8.130.0.0/16")

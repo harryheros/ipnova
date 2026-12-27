@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: "17 2 * * 1"   # Every Monday 02:17 UTC: full dataset build
   workflow_dispatch:         # Manual trigger
+    inputs:
+      allow_shrink:
+        description: "Publish the global dataset even if it shrank, or the last build's meta.json cannot be read (yes/no)"
+        required: false
+        default: "no"
 
 permissions:
   contents: write
@@ -168,14 +173,40 @@ jobs:
       # no BGP data.
       - name: Build global dataset
         shell: bash
+        env:
+          ALLOW_SHRINK: ${{ github.event.inputs.allow_shrink }}
         run: |
           set -euo pipefail
           args=(--output dist-global)
-          if git fetch --quiet --depth=1 origin data 2>/dev/null \
-             && git show FETCH_HEAD:meta.json > /tmp/ipnova/prev_global_meta.json 2>/dev/null; then
+          if [ "$ALLOW_SHRINK" = "yes" ]; then
+            args+=(--allow-shrink)
+          fi
+          # Only "there is no data branch" (ls-remote exits with 2) is a
+          # first build. When the last build cannot be read for any other
+          # reason, the shrink guard would be off: stop instead.
+          found=""
+          for attempt in 1 2 3; do
+            rc=0
+            git ls-remote --exit-code origin refs/heads/data > /dev/null || rc=$?
+            if [ "$rc" -eq 2 ]; then
+              break
+            fi
+            if [ "$rc" -eq 0 ] && git fetch --quiet --depth=1 origin data; then
+              found=yes
+              break
+            fi
+            echo "::warning::could not read the data branch (attempt $attempt)"
+            sleep $((attempt * 10))
+          done
+          if [ -n "$found" ]; then
+            mkdir -p /tmp/ipnova
+            git show FETCH_HEAD:meta.json > /tmp/ipnova/prev_global_meta.json || true
             args+=(--previous /tmp/ipnova/prev_global_meta.json)
+          elif [ "$rc" -eq 2 ]; then
+            echo "No data branch: first global build, nothing to compare with."
           else
-            echo "No previous data branch — first global build, shrink guard skipped."
+            echo "::error::the data branch could not be read, so the new build cannot be compared with it"
+            exit 1
           fi
           python3 scripts/build_global.py "${args[@]}"
 

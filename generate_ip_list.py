@@ -12,6 +12,7 @@ import urllib.error
 import ipaddress
 import hashlib
 import os
+import re
 import sys
 import tempfile
 import time
@@ -31,7 +32,7 @@ if _SCRIPT_DIR not in sys.path:
 # ================================================================
 # Version
 # ================================================================
-__version__ = "4.5.0"
+__version__ = "4.5.1"
 
 # Data-layer schema version (data.json / meta.json / regions.json).
 SCHEMA_VERSION = "3.5"
@@ -225,10 +226,21 @@ def http_get(url, timeout=30, retries=MAX_RETRIES, ua=None,
 # ================================================================
 # Data acquisition
 # ================================================================
-def download_apnic_data():
-    """Download the latest APNIC delegation file with retry and validation."""
+def download_apnic_data(attempts=3):
+    """Download the latest APNIC delegation file and check it: against the
+    MD5 APNIC publishes next to it, its size and its header."""
     log.info("Fetching APNIC delegation data from %s", APNIC_URL)
-    data = http_get(APNIC_URL, timeout=60, strict_decode=True)
+    for attempt in range(1, attempts + 1):
+        data = http_get(APNIC_URL, timeout=60, strict_decode=True)
+        published = re.search(r"\b[0-9a-fA-F]{32}\b", http_get(APNIC_URL + ".md5"))
+        if published and published[0].lower() == hashlib.md5(data.encode("utf-8")).hexdigest():
+            break
+        # Cut off, or replaced between the two requests: read both again.
+        log.warning("APNIC's file does not match its MD5 (attempt %d/%d)", attempt, attempts)
+        if attempt < attempts:
+            time.sleep(RETRY_BACKOFF_BASE ** attempt)
+    else:
+        raise RuntimeError("APNIC's file does not match the MD5 published with it. Aborting.")
     lines = data.splitlines()
     line_count = len(lines)
     log.info("Downloaded %d lines from APNIC", line_count)
@@ -283,7 +295,8 @@ def apnic_asn_countries(raw_data):
 def load_bgp_table(path=None):
     """The BGP origins of the ASNs IPNova needs: from a table file written
     earlier (--bgp-table), or read from the newest RouteViews snapshot,
-    falling back to the one before when the newest cannot be read."""
+    falling back to the one before when the newest cannot be read or is not
+    a full view."""
     asns = set(EXCLUDED_ASNS) | set(CN_CLOUD_ASNS)
     if path:
         table = bgp.Table.read_tsv(path)
@@ -295,13 +308,15 @@ def load_bgp_table(path=None):
         for url in urls[:2]:
             log.info("Reading RouteViews snapshot %s", url)
             try:
-                table = bgp.Table.read_rib(url, asns)
+                snapshot = bgp.Table.read_rib(url, asns)
+                snapshot.check()
+                table = snapshot
                 break
-            except Exception as e:  # cut-off download, damaged file
+            except Exception as e:  # cut-off download, damaged or short file
                 errors.append(f"{url.rsplit('/', 1)[-1]}: {e}")
-                log.warning("RouteViews snapshot unreadable: %s", errors[-1])
+                log.warning("RouteViews snapshot not used: %s", errors[-1])
         if table is None:
-            raise RuntimeError("RouteViews snapshots unreadable: " + "; ".join(errors))
+            raise RuntimeError("No usable RouteViews snapshot: " + "; ".join(errors))
     table.check()
     log.info("RouteViews %s: %d peers, %s IPv4 routes", table.snapshot,
              table.peers, f"{table.routes:,}")

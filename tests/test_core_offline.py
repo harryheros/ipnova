@@ -694,6 +694,84 @@ def test_atomic_writes_leave_no_temp_files():
         assert [p.name for p in Path(d).iterdir()] == ["x.txt"]
 
 
+def test_apnic_file_is_checked_against_its_md5():
+    import hashlib
+    g = generate_ip_list
+    old = "2|apnic|20261226|1|1|summary\n" + "apnic|CN|ipv4|1.0.1.0|256|20200101|allocated\n" * 1000
+    new = old.replace("20261226", "20261227")
+
+    def md5(text):
+        return f"MD5 (delegated-apnic-latest) = {hashlib.md5(text.encode()).hexdigest()}\n"
+
+    def download(*answers):
+        answers, asked = list(answers), []
+
+        def fake(url, **kw):
+            asked.append(url)
+            return answers.pop(0)
+        saved = g.http_get, g.time.sleep
+        g.http_get, g.time.sleep = fake, lambda s: None
+        try:
+            return g.download_apnic_data(), asked
+        finally:
+            g.http_get, g.time.sleep = saved
+
+    data, asked = download(old, md5(old))
+    assert data == old and asked == [g.APNIC_URL, g.APNIC_URL + ".md5"]
+    # replaced between the two requests, then cut off once: read again
+    data, _ = download(old, md5(new), new[:-100], md5(new), new, md5(new))
+    assert data == new
+    for bad in (md5(new), "", "<html>503</html>"):
+        try:
+            download(*[old, bad] * 3)
+        except RuntimeError as e:
+            assert "MD5" in str(e)
+        else:
+            raise AssertionError(f"accepted with {bad!r}")
+
+
+def test_validate_output_checks_the_counts():
+    import hashlib
+    import validate_output as v
+    saved_min = v.MIN_CN_CIDRS
+    v.MIN_CN_CIDRS = 1
+
+    def edit(d, name, change):
+        path = Path(d) / name
+        content = json.loads(path.read_text())
+        change(content)
+        path.write_text(json.dumps(content))
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+
+    def refused(d):
+        try:
+            v.main(["-o", d, "--skip-dns"])
+        except SystemExit as e:
+            return e.code == 1
+        return False
+    try:
+        with tempfile.TemporaryDirectory() as d:
+            for key in ("ips", "cidrs"):
+                _write_dataset(d)
+                assert v.main(["-o", d, "--skip-dns"]) == 0
+                edit(d, "meta.json", lambda m: m["counts"]["CN"].update({key: m["counts"]["CN"][key] + 1}))
+                assert refused(d), key
+            _write_dataset(d)
+            digest = edit(d, "data.json", lambda c: c["regions"]["CN"].update(total_ips=1))
+            edit(d, "meta.json", lambda m: m["checksum"].update(data_json_sha256=digest))
+            assert refused(d), "total_ips"
+    finally:
+        v.MIN_CN_CIDRS = saved_min
+
+
+def test_ip_in_region_reads_the_list_it_is_given():
+    import validate_output as v
+    nets = [ipaddress.ip_network("192.0.2.0/24")]
+    assert v.ip_in_region("192.0.2.1", nets)
+    nets[:] = [ipaddress.ip_network("10.0.0.0/8")]
+    assert v.ip_in_region("10.0.0.1", nets) and not v.ip_in_region("192.0.2.1", nets)
+
+
 def _write_dataset(tmpdir):
     g = generate_ip_list
     raw = "\n".join([
