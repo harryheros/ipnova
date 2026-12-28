@@ -2,17 +2,17 @@
   "schema_version": "3.5",
   "project": "ipnova",
   "version": "4.5.1",
-  "generated_at": "2026-12-27T00:46:47.399386+00:00",
+  "generated_at": "2026-12-28T09:47:39.740596+00:00",
   "source": "APNIC delegated + RouteViews BGP origins (route-views2)",
   "build": {
-    "commit_sha": "f247d0333c42cc40bf3dc0ba9dab280ee382f0e9",
+    "commit_sha": "92cc62096589524aed03fb19db18641ca9011301",
     "user_agent": "ipnova/4.5.1 (+https://github.com/harryheros/ipnova)",
     "python": "3.13.18",
     "bgp": {
       "collector": "route-views2",
-      "snapshot": "rib.20261227.0000.bz2",
+      "snapshot": "rib.20261228.0800.bz2",
       "peers": 20,
-      "routes": 18710047,
+      "routes": 18730395,
       "credit": "Data provided by RouteViews (https://www.routeviews.org/), CC BY 4.0"
     }
   },
@@ -87,7 +87,7 @@
       396982
     ],
     "asns_failed": [],
-    "dynamic_prefixes": 35584,
+    "dynamic_prefixes": 35585,
     "static_blacklist": [
       "1.0.0.0/24",
       "1.1.1.0/24",
@@ -135,7 +135,7 @@
         "45090": {
           "name": "Tencent",
           "source": "routeviews",
-          "routes": 2208
+          "routes": 2207
         },
         "45102": {
           "name": "Alibaba US Technology",
@@ -150,7 +150,7 @@
         "132203": {
           "name": "Tencent Cloud International",
           "source": "routeviews",
-          "routes": 1159
+          "routes": 1160
         },
         "134963": {
           "name": "Alibaba Cloud Singapore",
@@ -187,6 +187,6 @@
     "SG": 300
   },
   "checksum": {
-    "data_json_sha256": "69b670398d6fcc7116c2cc50b4c349aed3b3bc51d032ef441047e462f5ab28d4"
+    "data_json_sha256": "5e51f1e0b4dd5863eab879605f5f332b35f7359fb6c8edf9056ae95b509de726"
   }
 }
